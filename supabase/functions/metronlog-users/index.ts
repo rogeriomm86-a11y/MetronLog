@@ -7,6 +7,7 @@ const corsHeaders = {
 };
 
 const LOGIN_PATTERN = /^[a-z][a-z0-9]{4,8}$/;
+const RELAY_LOGIN_PATTERN = /^[a-z][a-z0-9]{2,31}$/;
 const LETTERS = "abcdefghjkmnpqrstuvwxyz";
 const DIGITS = "23456789";
 const AUTH_EMAIL_DOMAIN = "metronlog.app";
@@ -73,7 +74,8 @@ const handleRelay = async (
   const body = await req.json().catch(() => ({}));
   const action = String(body?.action ?? "");
   const login = String(body?.login ?? "").trim().toLowerCase();
-  if (!LOGIN_PATTERN.test(login)) {
+  // Mais largo que LOGIN_PATTERN (regra de criação): a conta mestre vem do bootstrap.
+  if (!RELAY_LOGIN_PATTERN.test(login)) {
     return json(200, { ok: true, account: null });
   }
 

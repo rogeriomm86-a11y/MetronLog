@@ -21,7 +21,8 @@ const CODE_TTL_MS = 10 * 60_000;
 const MAX_ATTEMPTS = 5;
 const PER_LOGIN = { requests: 3, windowMs: 15 * 60_000 };
 const GLOBAL = { requests: 30, windowMs: 15 * 60_000 };
-const LOGIN_PATTERN = /^[a-z][a-z0-9]{4,8}$/;
+// Mais largo que a regra de criação (5 a 9): a conta mestre "admmetronlog" vem do bootstrap.
+const LOGIN_PATTERN = /^[a-z][a-z0-9]{2,31}$/;
 
 export const REQUEST_ACCEPTED =
   "Se esse login tiver WhatsApp cadastrado, enviamos um código de 6 dígitos. Ele vale por 10 minutos.";
