@@ -5,6 +5,8 @@
  * adicionando a chave (X-Api-Key). A edição Core da WAHA tem uma única sessão: "default".
  */
 
+import { onlyDigits, toInternational } from "@/lib/whatsapp/phone";
+
 const BASE = "/waha-api";
 export const WAHA_SESSION = "default";
 
@@ -114,14 +116,6 @@ export const requestPairingCode = async (phoneNumber: string): Promise<string> =
 
 export const getProfile = () => request<WahaProfile>(`${sessionPath}/me`);
 
-export const onlyDigits = (value: string) => value.replace(/\D/g, "");
-
-/** Número brasileiro sem DDI ganha o 55 na frente. */
-export const toInternational = (value: string): string => {
-  const digits = onlyDigits(value);
-  return digits.length === 10 || digits.length === 11 ? `55${digits}` : digits;
-};
-
 /** Confere se o número tem WhatsApp e devolve o chatId correto (ex.: 5511999999999@c.us). */
 export const checkNumber = async (phone: string): Promise<string | null> => {
   const result = await request<{ numberExists: boolean; chatId?: string }>(
@@ -137,11 +131,4 @@ export const sendText = async (phone: string, text: string): Promise<void> => {
     method: "POST",
     body: JSON.stringify({ session: WAHA_SESSION, chatId, text }),
   });
-};
-
-/** Formata o id do WhatsApp (5519999999999@c.us) como +55 (19) 99999-9999. */
-export const formatWhatsappId = (id: string): string => {
-  const digits = onlyDigits(id.split("@")[0] ?? "");
-  const match = /^55(\d{2})(\d{4,5})(\d{4})$/.exec(digits);
-  return match ? `+55 (${match[1]}) ${match[2]}-${match[3]}` : `+${digits}`;
 };

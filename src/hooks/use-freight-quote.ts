@@ -22,6 +22,9 @@ export type DistanceOption = "menor" | "medio" | "maior";
 export type FreightQuote = {
   client: string;
   setClient: (value: string) => void;
+  /** WhatsApp do cliente (formatado: (19) 99999-9999). */
+  clientPhone: string;
+  setClientPhone: (value: string) => void;
   origin: Place | null;
   destination: Place | null;
   setOrigin: (place: Place | null) => void;
@@ -83,6 +86,7 @@ export type FreightQuote = {
 
 export const useFreightQuote = (): FreightQuote => {
   const [client, setClient] = useState("");
+  const [clientPhone, setClientPhone] = useState("");
   const [origin, setOrigin] = useState<Place | null>(null);
   const [destination, setDestination] = useState<Place | null>(null);
 
@@ -317,6 +321,7 @@ export const useFreightQuote = (): FreightQuote => {
 
   const reset = useCallback(() => {
     setClient("");
+    setClientPhone("");
     setOrigin(null);
     setDestination(null);
     setFractionalState(false);
@@ -333,6 +338,8 @@ export const useFreightQuote = (): FreightQuote => {
   return {
     client,
     setClient,
+    clientPhone,
+    setClientPhone,
     origin,
     destination,
     setOrigin: setOriginPlace,

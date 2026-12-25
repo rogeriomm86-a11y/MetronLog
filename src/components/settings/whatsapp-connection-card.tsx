@@ -8,7 +8,8 @@ import { WhatsappDisconnectDialog } from "@/components/settings/whatsapp-disconn
 import { WhatsappQrView } from "@/components/settings/whatsapp-qr-view";
 import { WhatsappStatusBadge } from "@/components/settings/whatsapp-status-badge";
 import type { useWhatsappSession } from "@/hooks/use-whatsapp-session";
-import { formatWhatsappId, restartSession, startSession } from "@/lib/whatsapp/waha-api";
+import { formatWhatsappId } from "@/lib/whatsapp/phone";
+import { restartSession, startSession } from "@/lib/whatsapp/waha-api";
 
 type WhatsappConnectionCardProps = { session: ReturnType<typeof useWhatsappSession> };
 

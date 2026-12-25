@@ -11,6 +11,7 @@ import { DeliveryStops } from "@/components/quote/delivery-stops";
 import { DistanceOptions } from "@/components/shared/distance-options";
 import { NumberField } from "@/components/shared/number-field";
 import { formatBRL } from "@/lib/freight/format";
+import { formatPhoneInput } from "@/lib/whatsapp/phone";
 import type { FreightQuote } from "@/hooks/use-freight-quote";
 
 export const RouteCard = ({ quote }: { quote: FreightQuote }) => {
@@ -28,16 +29,32 @@ export const RouteCard = ({ quote }: { quote: FreightQuote }) => {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
-        <div>
-          <Label htmlFor="cliente" className="mb-1.5">
-            Nome do cliente
-          </Label>
-          <Input
-            id="cliente"
-            value={quote.client}
-            placeholder="Ex.: Cooperativa Agro Vale Verde"
-            onChange={(event) => quote.setClient(event.target.value)}
-          />
+        <div className="grid gap-4 sm:grid-cols-[1fr,220px]">
+          <div>
+            <Label htmlFor="cliente" className="mb-1.5">
+              Nome do cliente
+            </Label>
+            <Input
+              id="cliente"
+              value={quote.client}
+              placeholder="Ex.: Cooperativa Agro Vale Verde"
+              onChange={(event) => quote.setClient(event.target.value)}
+            />
+          </div>
+          <div>
+            <Label htmlFor="cliente-whatsapp" className="mb-1.5">
+              WhatsApp do cliente
+            </Label>
+            <Input
+              id="cliente-whatsapp"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              value={quote.clientPhone}
+              placeholder="(19) 99999-9999"
+              onChange={(event) => quote.setClientPhone(formatPhoneInput(event.target.value))}
+            />
+          </div>
         </div>
 
         <Tabs

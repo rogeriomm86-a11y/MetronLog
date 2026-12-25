@@ -45,5 +45,6 @@ export const buildClientMessage = (data: ClientMessageInput): string => {
   return lines.join("\n");
 };
 
-export const buildWhatsAppLink = (message: string): string =>
-  `https://wa.me/?text=${encodeURIComponent(message)}`;
+/** Link wa.me com a mensagem; com o número (55 + DDD + telefone) já abre a conversa certa. */
+export const buildWhatsAppLink = (message: string, phone?: string): string =>
+  `https://wa.me/${phone ?? ""}?text=${encodeURIComponent(message)}`;
