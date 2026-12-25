@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# verify-metronlog helper. Run it from Git Bash, from anywhere in the repo:
+#   .claude/skills/verify-metronlog/scripts/verify doctor
+#   .claude/skills/verify-metronlog/scripts/verify run <journey> [run-id]
+#   .claude/skills/verify-metronlog/scripts/verify list
+#   .claude/skills/verify-metronlog/scripts/verify cleanup
+# Evidence goes to <repo>/.verify-artifacts/<run-id>/. Cleanup never touches it.
+set -euo pipefail
+
+export PATH="/c/Users/Pichau/AppData/Local/Programs/DockerDesktop/resources/bin:$PATH"
+export MSYS_NO_PATHCONV=1
+
+SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO="$(cd "$SCRIPTS_DIR/../../../.." && pwd)"
+# Docker Desktop on Windows needs drive paths (C:/...), not /c/...
+win() { (cd "$1" && pwd -W 2>/dev/null || pwd); }
+
+PW_VERSION="1.57.0"
+PW_IMAGE="mcr.microsoft.com/playwright:v${PW_VERSION}-noble"
+NETWORK="metronlog_default"
+LABEL="verify-metronlog=1"
+DEPS_VOLUME="verify-metronlog-deps"
+BASE="http://localhost:8080"
+
+cmd="${1:-help}"
+
+doctor() {
+  local ok=1
+  report() { if [ "$2" = 0 ]; then echo "ok   $1"; else echo "FAIL $1"; ok=0; fi; }
+  docker info >/dev/null 2>&1; report "docker daemon reachable" $?
+  for c in metronlog-web metronlog-assistant metronlog-waha; do
+    [ "$(docker inspect -f '{{.State.Running}}' "$c" 2>/dev/null)" = true ]; report "container $c running" $?
+  done
+  local code; code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE/" || true)"
+  [ "$code" = 200 ]; report "web answers 200 at $BASE/ (got $code)" $?
+  curl -s "$BASE/" | grep -q 'lang="pt-BR"'; report "web serves the Metronlog app (lang pt-BR)" $?
+  local health; health="$(curl -s "$BASE/assistant-api/health" || true)"
+  case "$health" in *'"ok":true'*) report "assistant health ok" 0 ;; *) report "assistant health ok" 1 ;; esac
+  echo "     assistant: $health"
+  local waha; waha="$(curl -s "$BASE/waha-api/api/sessions/default" | grep -o '"status":"[A-Z_]*"' | head -1 || true)"
+  echo "     waha session default: ${waha:-unreachable} (WORKING = WhatsApp connected)"
+  docker network inspect "$NETWORK" >/dev/null 2>&1; report "network $NETWORK exists" $?
+  docker image inspect "$PW_IMAGE" >/dev/null 2>&1; report "playwright image present ($PW_IMAGE)" $?
+  if [ -f "$REPO/.env.verify" ] && grep -q '^VERIFY_LOGIN=.' "$REPO/.env.verify" && grep -q '^VERIFY_PASSWORD=.' "$REPO/.env.verify"; then
+    echo "ok   .env.verify has VERIFY_LOGIN and VERIFY_PASSWORD (values not shown)"
+  else
+    echo "WARN .env.verify missing or incomplete: journeys that need login will fail (see SKILL.md, Launch)"
+  fi
+  local stray; stray="$(docker ps -q --filter label=$LABEL | wc -l)"
+  echo "     verify containers running now: $stray (0 expected when idle; >0 means another run is driving)"
+  [ "$ok" = 1 ] && echo "DOCTOR: healthy" || { echo "DOCTOR: unhealthy"; return 1; }
+}
+
+run() {
+  local journey="${1:?usage: verify run <journey> [run-id]}"
+  local file="$SCRIPTS_DIR/journeys/$journey.mjs"
+  [ -f "$file" ] || { echo "no journey $journey; try: verify list" >&2; exit 2; }
+  if [ "$(docker ps -q --filter label=$LABEL | wc -l)" -gt 0 ]; then
+    echo "another verify run is in progress (docker ps --filter label=$LABEL); refusing to double-drive" >&2
+    exit 3
+  fi
+  local run_id="${2:-$journey-$(date +%Y%m%d-%H%M%S)}"
+  local out="$REPO/.verify-artifacts/$run_id"
+  mkdir -p "$out"
+  local envfile=()
+  [ -f "$REPO/.env.verify" ] && envfile=(--env-file "$(win "$REPO")/.env.verify")
+  docker image inspect "$PW_IMAGE" >/dev/null 2>&1 || docker pull -q "$PW_IMAGE"
+  echo "run $run_id -> $out"
+  set +e
+  docker run --rm --init --ipc=host \
+    --name "verify-metronlog-$run_id" --label "$LABEL" \
+    --network "$NETWORK" "${envfile[@]}" \
+    -e RUN_ID="$run_id" -e JOURNEY="$journey" -e ARTIFACTS=/artifacts \
+    -v "$(win "$SCRIPTS_DIR"):/scripts:ro" \
+    -v "$(win "$out"):/artifacts" \
+    -v "$DEPS_VOLUME:/deps" \
+    "$PW_IMAGE" sh -c "
+      [ -d /deps/node_modules/playwright ] || (cd /deps && npm init -y >/dev/null && npm i --silent playwright@$PW_VERSION >/dev/null) || exit 90
+      node /scripts/journeys/$journey.mjs" 2>&1 | tee "$out/run.log"
+  local code=${PIPESTATUS[0]}
+  set -e
+  echo "exit $code" >> "$out/run.log"
+  echo "exit $code; evidence in $out"
+  return "$code"
+}
+
+cleanup() {
+  local ids; ids="$(docker ps -aq --filter label=$LABEL)"
+  if [ -n "$ids" ]; then docker rm -f $ids; else echo "no verify containers to remove"; fi
+  echo "evidence kept in $REPO/.verify-artifacts/"
+}
+
+case "$cmd" in
+  doctor) doctor ;;
+  run) shift; run "$@" ;;
+  list) ls "$SCRIPTS_DIR/journeys" | sed 's/\.mjs$//' ;;
+  cleanup) cleanup ;;
+  *) sed -n '2,8p' "$0" ;;
+esac

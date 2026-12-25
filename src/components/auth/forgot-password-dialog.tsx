@@ -27,6 +27,13 @@ export const ForgotPasswordDialog = ({
   defaultLogin = "",
 }: ForgotPasswordDialogProps) => {
   const [login, setLogin] = useState(defaultLogin);
+  // The dialog stays mounted while closed, so pick up the login typed on the
+  // screen each time it opens.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setLogin(defaultLogin);
+  }
   const message = passwordResetMessage(login);
 
   const handleCopy = async () => {
