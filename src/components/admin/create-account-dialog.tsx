@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Copy, Loader2, MessageCircle, UserPlus } from "lucide-react";
+import { CheckCheck, Copy, Loader2, MessageCircle, Send, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useWhatsappConnected } from "@/hooks/use-whatsapp-connected";
 import { createAccount, type AdminAccount } from "@/lib/auth/admin-api";
 import {
   isValidLogin,
@@ -20,13 +21,25 @@ import {
   sanitizeLogin,
   suggestLogin,
 } from "@/lib/auth/credentials";
-import { whatsappLink } from "@/lib/auth/whatsapp";
+import { buildWhatsAppLink } from "@/lib/freight/client-message";
+import { formatPhoneInput, isValidPhone, toInternational } from "@/lib/whatsapp/phone";
+import { sendText } from "@/lib/whatsapp/waha-api";
 
 type AdminCreateAccountDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreated: () => Promise<void>;
 };
+
+/** Envio das credenciais pelo número da empresa (WAHA). */
+type SendState =
+  | { status: "idle" }
+  | { status: "sending" }
+  | { status: "sent"; at: Date }
+  | { status: "failed"; message: string };
+
+const timeLabel = (date: Date) =>
+  new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" }).format(date);
 
 const credentialsMessage = (account: AdminAccount): string =>
   [
@@ -51,6 +64,12 @@ export const AdminCreateAccountDialog = ({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [created, setCreated] = useState<AdminAccount | null>(null);
+  const [sendState, setSendState] = useState<SendState>({ status: "idle" });
+  // O painel é só de admin: com o número da empresa conectado, as credenciais vão direto.
+  const connected = useWhatsappConnected(open);
+
+  const phoneOk = isValidPhone(phone);
+  const canAutoSend = connected === true && phoneOk;
 
   useEffect(() => {
     if (!open) return;
@@ -61,7 +80,22 @@ export const AdminCreateAccountDialog = ({
     setEmail("");
     setError(null);
     setCreated(null);
+    setSendState({ status: "idle" });
   }, [open]);
+
+  const sendCredentials = async (account: AdminAccount, to: string) => {
+    setSendState({ status: "sending" });
+    try {
+      await sendText(to, credentialsMessage(account));
+      setSendState({ status: "sent", at: new Date() });
+      toast.success(`Acesso enviado no WhatsApp para ${to}`);
+    } catch (sendError) {
+      const message =
+        sendError instanceof Error ? sendError.message : "Não foi possível enviar no WhatsApp.";
+      setSendState({ status: "failed", message });
+      toast.error(message);
+    }
+  };
 
   const handleNameChange = (value: string) => {
     setFullName(value);
@@ -79,6 +113,10 @@ export const AdminCreateAccountDialog = ({
       setError(`Login inválido. ${loginHint}`);
       return;
     }
+    if (phone.trim() && !phoneOk) {
+      setError("WhatsApp inválido. Use DDD + número, ex.: (19) 99999-0000.");
+      return;
+    }
 
     setError(null);
     setSaving(true);
@@ -90,8 +128,10 @@ export const AdminCreateAccountDialog = ({
         email: email.trim() || undefined,
       });
       setCreated(account);
-      await onCreated();
       toast.success("Conta criada");
+      // Envio automático: falha no WhatsApp não desfaz a conta, só é avisada.
+      if (canAutoSend) void sendCredentials(account, phone.trim());
+      await onCreated();
     } catch (createError) {
       setError(
         createError instanceof Error ? createError.message : "Não foi possível criar a conta.",
@@ -110,6 +150,48 @@ export const AdminCreateAccountDialog = ({
       toast.error("Não foi possível copiar");
     }
   };
+
+  const sendStatus = (() => {
+    switch (sendState.status) {
+      case "sending":
+        return (
+          <p className="flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            Enviando o acesso no WhatsApp para {phone}…
+          </p>
+        );
+      case "sent":
+        return (
+          <p className="flex items-center gap-1.5 text-[12px] font-medium text-success">
+            <CheckCheck className="h-3.5 w-3.5" />
+            Login e senha enviados no WhatsApp para {phone} às {timeLabel(sendState.at)}
+          </p>
+        );
+      case "failed":
+        return (
+          <p className="text-[12px] font-medium text-destructive">
+            Não foi enviado no WhatsApp: {sendState.message}
+          </p>
+        );
+      default:
+        if (!phoneOk) {
+          return (
+            <p className="text-[11.5px] leading-snug text-muted-foreground">
+              Sem WhatsApp informado: copie as credenciais e envie para o cliente.
+            </p>
+          );
+        }
+        if (connected === false) {
+          return (
+            <p className="text-[11.5px] leading-snug text-muted-foreground">
+              Envio automático desligado: conecte o número da empresa na aba Config. O botão abre o
+              WhatsApp com a mensagem pronta.
+            </p>
+          );
+        }
+        return null;
+    }
+  })();
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -131,6 +213,7 @@ export const AdminCreateAccountDialog = ({
               <p className="label-caps mt-2.5">Senha provisória</p>
               <p className="num text-[15px] font-bold text-foreground">{created.password}</p>
             </div>
+            {sendStatus}
             <p className="text-[11.5px] leading-snug text-muted-foreground">
               Guarde ou envie esta senha agora: ela não fica visível depois.
             </p>
@@ -171,13 +254,14 @@ export const AdminCreateAccountDialog = ({
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <Label htmlFor="account-phone" className="mb-1.5">
-                  Telefone
+                  WhatsApp
                 </Label>
                 <Input
                   id="account-phone"
                   value={phone}
+                  inputMode="tel"
                   placeholder="(19) 99999-0000"
-                  onChange={(event) => setPhone(event.target.value)}
+                  onChange={(event) => setPhone(formatPhoneInput(event.target.value))}
                 />
               </div>
               <div>
@@ -193,6 +277,14 @@ export const AdminCreateAccountDialog = ({
               </div>
             </div>
 
+            {phoneOk ? (
+              <p className="text-[11.5px] leading-snug text-muted-foreground">
+                {connected === true
+                  ? "Ao criar, o login e a senha provisória vão automaticamente para esse WhatsApp."
+                  : "Envio automático desligado: conecte o número da empresa na aba Config."}
+              </p>
+            ) : null}
+
             {error ? <p className="text-[12px] font-medium text-destructive">{error}</p> : null}
           </div>
         )}
@@ -204,16 +296,30 @@ export const AdminCreateAccountDialog = ({
                 <Copy />
                 Copiar credenciais
               </Button>
-              <Button asChild>
-                <a
-                  href={whatsappLink(credentialsMessage(created))}
-                  target="_blank"
-                  rel="noopener noreferrer"
+              {canAutoSend ? (
+                <Button
+                  type="button"
+                  onClick={() => void sendCredentials(created, phone.trim())}
+                  disabled={sendState.status === "sending"}
                 >
-                  <MessageCircle />
-                  Enviar no WhatsApp
-                </a>
-              </Button>
+                  {sendState.status === "sending" ? <Loader2 className="animate-spin" /> : <Send />}
+                  {sendState.status === "idle" ? "Enviar no WhatsApp" : "Reenviar no WhatsApp"}
+                </Button>
+              ) : (
+                <Button asChild>
+                  <a
+                    href={buildWhatsAppLink(
+                      credentialsMessage(created),
+                      phoneOk ? toInternational(phone) : undefined,
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <MessageCircle />
+                    Abrir no WhatsApp
+                  </a>
+                </Button>
+              )}
             </>
           ) : (
             <>
