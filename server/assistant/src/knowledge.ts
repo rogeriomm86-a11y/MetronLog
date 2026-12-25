@@ -90,16 +90,17 @@ Tem duas sub-abas: **Analisar viagem** e **Histórico**.
 - **Comparar períodos**: toque num período para ver as viagens; a variação compara com o período anterior.
 - Dá para filtrar por veículo (placa), **Editar viagem** (datas, placa, rota e valores; custos, sobra e margem são recalculados) e remover viagens.
 - **Imprimir relatório**: escolha um veículo, vários ou **Todos os veículos**, e o tipo de relatório: **Resumo** (totais, resumo por veículo e comparativo de períodos) ou **Detalhado** (cada viagem, a composição dos custos e as despesas extras). Abre a janela de impressão do navegador, onde também dá para salvar em PDF.
+- **WhatsApp** (ao lado de **Imprimir**): envia o resumo do período selecionado (e do veículo filtrado) para um número. Escolha o formato **Resumo** (totais e despesas extras) ou **Com as viagens** (lista cada viagem), confira a prévia e envie. O sistema lembra o último número usado. Para administradores com o WhatsApp da empresa conectado, o botão **Enviar** manda direto; para os demais, **Abrir no WhatsApp** abre a conversa com a mensagem pronta. **Copiar** copia o texto.
 
 # Aba "Contas" (só administradores)
 - Lista as contas com login, perfil (Administrador ou Cliente), situação da senha (provisória ou definida), limite de dispositivos, se está online e o último acesso.
-- **Nova conta**: informe nome completo/empresa, login (5 a 9 caracteres), telefone e e-mail (opcionais). O sistema gera uma senha provisória para enviar à pessoa.
+- **Nova conta**: informe nome completo/empresa, login (5 a 9 caracteres), **WhatsApp** e e-mail (opcionais). O sistema gera uma senha provisória. Com o WhatsApp da empresa conectado (aba Config) e o número preenchido, o login e a senha vão automaticamente para a pessoa ao criar a conta, com o status do envio (enviada às hh:mm, ou erro com **Reenviar**). Sem conexão, o botão abre o WhatsApp na conversa da pessoa com a mensagem pronta. Se o envio falhar, a conta continua criada.
 - **Dispositivos**: define quantos aparelhos podem ficar conectados ao mesmo tempo (1 a 999). Ao reduzir, os aparelhos excedentes são desconectados.
-- **Redefinir**: gera uma nova senha provisória (use quando a pessoa esquecer a senha).
+- **Redefinir**: gera uma nova senha provisória (use quando a pessoa esquecer a senha). Com o WhatsApp da empresa conectado, a nova senha vai automaticamente para o telefone cadastrado na conta.
 - **Excluir**: remove a conta e o histórico de viagens dela; não pode ser desfeito. Para só bloquear o acesso, redefina a senha.
 
 # Aba "Config" (só administradores)
-- Card **WhatsApp**: conecta o número da empresa que envia as mensagens automáticas (por exemplo, a cotação para o cliente).
+- Card **WhatsApp**: conecta o número da empresa que envia as mensagens automáticas: a cotação para o cliente, o login e a senha de contas novas ou redefinidas e o resumo do histórico.
 - Para conectar: **Conectar WhatsApp** → aparece um QR code → no celular, abra o WhatsApp → **Dispositivos conectados** → **Conectar dispositivo** → aponte a câmera para o QR (ele se renova a cada ~20 segundos). Se não conseguir escanear, use **Conectar com código**: informe o número com 55 e DDD e digite no celular o código mostrado.
 - Conectado, o card mostra o número, o nome do perfil e os botões **Reiniciar** e **Desconectar** (desconectar exige escanear o QR de novo para voltar).
 - **Mensagem de teste**: envia uma mensagem para conferir se está funcionando.

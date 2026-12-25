@@ -33,6 +33,7 @@ project-root/
 - **src/lib/**: Utility functions and libraries that are not React components or hooks.
   - **whatsapp/waha-api.ts**: Cliente da WAHA (WhatsApp HTTP API): sessão, QR code, pareamento e envio de texto. Chama `/waha-api/*`, que o servidor do Vite repassa ao container `waha` com a chave `WAHA_API_KEY` (ver `docker-compose.yml` e `vite.config.ts`).
   - **whatsapp/phone.ts**: Máscara, validação e conversão para formato internacional de telefones BR.
+  - **history/whatsapp-summary.ts**: Texto do resumo do período (histórico do motorista) no formato do WhatsApp, usado por `components/driver/send-history-dialog.tsx`.
   - **assistant/assistant-api.ts**: Envia a conversa para `/assistant-api/chat` (proxy do Vite → `server/assistant`) com o token do Supabase e lê a resposta em streaming.
 - **src/hooks/use-whatsapp-session.ts**: Acompanha status, QR code e perfil da sessão do WhatsApp (polling).
 - **src/hooks/use-whatsapp-connected.ts**: Só diz se o número da empresa está conectado (usado no envio da cotação).
