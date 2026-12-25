@@ -24,6 +24,18 @@ await journey(async ({ page, step, login, logout, baseUrl, log }) => {
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await expect(page.locator("#forgot-login")).toHaveValue("verify-inexistente");
+  });
+
+  // "verify-inexistente" fails the login format check in server/assistant, so this
+  // gets the generic answer without touching Supabase or sending a WhatsApp.
+  await step("esqueceu-senha-codigo", async () => {
+    await page.getByRole("button", { name: "Receber código no WhatsApp" }).click();
+    await expect(page.getByText(/Se esse login tiver WhatsApp cadastrado/)).toBeVisible();
+    await expect(page.locator("#forgot-code")).toBeVisible();
+    await page.locator("#forgot-code").fill("123456");
+    await page.getByRole("button", { name: "Receber senha provisória" }).click();
+    await expect(page.getByText("Código inválido ou expirado. Peça um novo código.")).toBeVisible();
+    const dialog = page.getByRole("dialog");
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
   });

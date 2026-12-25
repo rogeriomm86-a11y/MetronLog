@@ -37,23 +37,107 @@ const generatePassword = (): string => {
   return chars.join("");
 };
 
+const safeEqual = (a: string, b: string): boolean => {
+  const left = new TextEncoder().encode(a);
+  const right = new TextEncoder().encode(b);
+  let diff = left.length ^ right.length;
+  for (let index = 0; index < Math.max(left.length, right.length); index += 1) {
+    diff |= (left[index] ?? 0) ^ (right[index] ?? 0);
+  }
+  return diff === 0;
+};
+
+/**
+ * "Esqueceu a senha?" sem ninguém logado. Quem chama é o servidor local
+ * (server/assistant), que confere o código enviado pelo WhatsApp antes do reset;
+ * ele se identifica com o segredo METRONLOG_RELAY_SECRET no header x-metronlog-relay.
+ */
+const handleRelay = async (
+  req: Request,
+  relayHeader: string,
+  url: string,
+  serviceKey: string,
+): Promise<Response> => {
+  const secret = Deno.env.get("METRONLOG_RELAY_SECRET");
+  if (!secret) {
+    console.error("users: METRONLOG_RELAY_SECRET not configured");
+    return json(503, { ok: false, error: "Recuperação de senha indisponível." });
+  }
+  if (!safeEqual(relayHeader, secret)) {
+    return json(401, { ok: false, error: "Não autorizado." });
+  }
+
+  const admin = createClient(url, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const body = await req.json().catch(() => ({}));
+  const action = String(body?.action ?? "");
+  const login = String(body?.login ?? "").trim().toLowerCase();
+  if (!LOGIN_PATTERN.test(login)) {
+    return json(200, { ok: true, account: null });
+  }
+
+  const { data: profile, error: profileError } = await admin
+    .from("metronlog_profiles")
+    .select("user_id, login, phone")
+    .eq("login", login)
+    .maybeSingle();
+  if (profileError) {
+    console.error("users: relay profile lookup failed", profileError);
+    return json(500, { ok: false, error: "Falha ao consultar a conta." });
+  }
+  if (!profile) {
+    return json(200, { ok: true, account: null });
+  }
+
+  if (action === "relay-lookup") {
+    return json(200, { ok: true, account: { login: profile.login, phone: profile.phone } });
+  }
+
+  if (action === "relay-reset") {
+    const password = generatePassword();
+    const { error: updateError } = await admin.auth.admin.updateUserById(profile.user_id, {
+      password,
+    });
+    if (updateError) {
+      console.error("users: relay password reset failed", updateError);
+      return json(200, { ok: false, error: "Não foi possível redefinir a senha." });
+    }
+    const { error: flagError } = await admin
+      .from("metronlog_profiles")
+      .update({ must_change_password: true })
+      .eq("user_id", profile.user_id);
+    if (flagError) {
+      console.error("users: relay reset flag update failed", flagError);
+    }
+    return json(200, { ok: true, account: { login: profile.login, password } });
+  }
+
+  return json(400, { ok: false, error: "Ação inválida." });
+};
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
 
   try {
-    const authHeader = req.headers.get("Authorization") ?? "";
-    if (!authHeader.startsWith("Bearer ")) {
-      return json(401, { ok: false, error: "Sessão não informada." });
-    }
-
     const url = Deno.env.get("SUPABASE_URL");
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !anonKey || !serviceKey) {
       console.error("users: missing environment configuration");
       return json(500, { ok: false, error: "Configuração indisponível." });
+    }
+
+    const relayHeader = req.headers.get("x-metronlog-relay");
+    if (relayHeader !== null) {
+      return await handleRelay(req, relayHeader, url, serviceKey);
+    }
+
+    const authHeader = req.headers.get("Authorization") ?? "";
+    if (!authHeader.startsWith("Bearer ")) {
+      return json(401, { ok: false, error: "Sessão não informada." });
     }
 
     const userClient = createClient(url, anonKey, {

@@ -4,6 +4,7 @@
  * POST /chat  { messages: [{ role, content }] }  (Authorization: Bearer <token do Supabase>)
  *   -> text/event-stream com eventos JSON: {type:"text",text} | {type:"done"} | {type:"error",message}
  * GET  /health -> status e provedor em uso
+ * POST /password-reset/request | /password-reset/confirm -> "Esqueceu a senha?" (password-reset.ts)
  *
  * Só é acessível pela rede interna do Docker; o app chega aqui pelo proxy /assistant-api do Vite.
  */
@@ -11,6 +12,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 
 import { authConfigured, verifyUser, type AssistantUser } from "./auth.ts";
 import { KNOWLEDGE, SUPPORT_WHATSAPP } from "./knowledge.ts";
+import { confirmCode, passwordResetConfigured, requestCode, ResetError } from "./password-reset.ts";
 import { setupProvider } from "./providers/index.ts";
 import type { ChatTurn } from "./providers/types.ts";
 
@@ -28,6 +30,9 @@ if (setup.ok) {
   console.warn(`assistente: desligado - ${setup.reason}`);
 }
 if (!authConfigured()) console.warn("assistente: defina SUPABASE_URL e SUPABASE_ANON_KEY");
+if (!passwordResetConfigured()) {
+  console.warn("recuperação de senha: defina METRONLOG_RELAY_SECRET, WAHA_URL e WAHA_API_KEY");
+}
 
 /* ---------- limite de uso por pessoa (em memória) ---------- */
 const usage = new Map<string, number[]>();
@@ -146,6 +151,29 @@ const handleChat = async (req: IncomingMessage, res: ServerResponse) => {
   }
 };
 
+const handlePasswordReset = async (req: IncomingMessage, res: ServerResponse, step: string) => {
+  if (!passwordResetConfigured()) {
+    return sendJson(res, 503, {
+      error: `A recuperação automática não está configurada. Fale com o suporte no WhatsApp ${SUPPORT_WHATSAPP}.`,
+    });
+  }
+  let body: { login?: unknown; code?: unknown };
+  try {
+    body = ((await readBody(req)) ?? {}) as typeof body;
+  } catch {
+    return sendJson(res, 400, { error: "Pedido inválido." });
+  }
+  try {
+    const message =
+      step === "request" ? await requestCode(body.login) : await confirmCode(body.login, body.code);
+    sendJson(res, 200, { ok: true, message });
+  } catch (error) {
+    if (error instanceof ResetError) return sendJson(res, error.status, { error: error.message });
+    console.error("recuperação: erro inesperado", error);
+    sendJson(res, 500, { error: `Erro inesperado. Fale com o suporte no WhatsApp ${SUPPORT_WHATSAPP}.` });
+  }
+};
+
 createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");
   if (req.method === "GET" && url.pathname === "/health") {
@@ -162,6 +190,11 @@ createServer((req, res) => {
       if (!res.headersSent) sendJson(res, 500, { error: "Erro inesperado no assistente." });
       else res.end();
     });
+    return;
+  }
+  const reset = /^\/password-reset\/(request|confirm)$/.exec(url.pathname);
+  if (req.method === "POST" && reset) {
+    void handlePasswordReset(req, res, reset[1]);
     return;
   }
   sendJson(res, 404, { error: "Não encontrado." });

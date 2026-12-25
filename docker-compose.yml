@@ -44,6 +44,11 @@ services:
       - DEEPSEEK_MODEL=${DEEPSEEK_MODEL:-deepseek-flash}
       # Supabase do projeto (valores públicos, os mesmos de src/integrations/supabase/client.ts)
       - SUPABASE_URL=${SUPABASE_URL:-https://spb-t4nz9n8eot4q927n.supabase.opentrust.net}
+      # "Esqueceu a senha?" automático: código e senha provisória pelo WhatsApp (WAHA).
+      # O mesmo METRONLOG_RELAY_SECRET precisa estar nos secrets da edge function metronlog-users.
+      - METRONLOG_RELAY_SECRET=${METRONLOG_RELAY_SECRET:-}
+      - WAHA_URL=http://waha:3000
+      - WAHA_API_KEY=${WAHA_API_KEY:?defina WAHA_API_KEY no .env}
       - SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY:-eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiIsInJlZiI6InNwYi10NG56OW44ZW90NHE5MjduIiwiaXNzIjoic3VwYWJhc2UiLCJpYXQiOjE3OTMyMjM2MjIsImV4cCI6MjEwODc5OTYyMn0._SAB4XBViz6aEj1Lzxi4kg5qrQOvRprpZjQdMVlyWAs}
 
   # WhatsApp HTTP API (https://waha.devlike.pro) - edição Core (gratuita, 1 sessão "default")
