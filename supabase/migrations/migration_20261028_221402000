@@ -1,0 +1,42 @@
+create table if not exists public.metronlog_driver_trips (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  trip_date date not null,
+  origin text not null,
+  destination text not null,
+  distance_km numeric(10,2) not null default 0,
+  freight_value numeric(12,2) not null default 0,
+  diesel_cost numeric(12,2) not null default 0,
+  toll_cost numeric(12,2) not null default 0,
+  depreciation_cost numeric(12,2) not null default 0,
+  commission_cost numeric(12,2) not null default 0,
+  additional_cost numeric(12,2) not null default 0,
+  total_cost numeric(12,2) not null default 0,
+  net_profit numeric(12,2) not null default 0,
+  margin_pct numeric(8,2) not null default 0,
+  axles integer not null default 6,
+  expenses jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists metronlog_driver_trips_user_date_idx
+  on public.metronlog_driver_trips (user_id, trip_date desc);
+
+alter table public.metronlog_driver_trips enable row level security;
+
+create policy "metronlog_driver_trips_select_own"
+  on public.metronlog_driver_trips for select to authenticated
+  using (auth.uid() = user_id);
+
+create policy "metronlog_driver_trips_insert_own"
+  on public.metronlog_driver_trips for insert to authenticated
+  with check (auth.uid() = user_id);
+
+create policy "metronlog_driver_trips_update_own"
+  on public.metronlog_driver_trips for update to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+create policy "metronlog_driver_trips_delete_own"
+  on public.metronlog_driver_trips for delete to authenticated
+  using (auth.uid() = user_id);

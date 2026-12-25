@@ -1,0 +1,10 @@
+alter table public.metronlog_driver_trips rename column trip_date to load_date;
+
+alter table public.metronlog_driver_trips add column if not exists unload_date date;
+
+comment on column public.metronlog_driver_trips.load_date is 'Data de carregamento (referencia do periodo de fechamento)';
+comment on column public.metronlog_driver_trips.unload_date is 'Data de descarga (opcional)';
+
+update public.metronlog_driver_trips
+   set unload_date = load_date
+ where unload_date is null;

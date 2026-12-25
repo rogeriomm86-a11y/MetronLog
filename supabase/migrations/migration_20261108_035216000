@@ -1,0 +1,23 @@
+create table if not exists public.metronlog_driver_settings (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  diesel_price numeric(10,2) not null default 6.20,
+  km_per_liter numeric(6,2) not null default 3.20,
+  axles integer not null default 6,
+  depreciation_per_km numeric(6,2) not null default 0.32,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.metronlog_driver_settings enable row level security;
+
+create policy "metronlog_driver_settings_select_own"
+  on public.metronlog_driver_settings for select to authenticated
+  using (user_id = auth.uid());
+
+create policy "metronlog_driver_settings_insert_own"
+  on public.metronlog_driver_settings for insert to authenticated
+  with check (user_id = auth.uid());
+
+create policy "metronlog_driver_settings_update_own"
+  on public.metronlog_driver_settings for update to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());

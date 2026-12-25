@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400" fill="none">
+  <defs><linearGradient id="route" x1="76" y1="300" x2="318" y2="102" gradientUnits="userSpaceOnUse"><stop stop-color="#20C4D2"/><stop offset="1" stop-color="#F5A623"/></linearGradient></defs>
+  <g stroke="url(#route)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M76 300V132c0-14 17-21 27-10l97 101 96-101c11-11 28-4 28 10v168"/>
+    <path d="M76 300h88c24 0 36-16 36-39v-38"/>
+  </g>
+  <circle cx="200" cy="223" r="13" fill="#F5A623"/><circle cx="76" cy="300" r="12" fill="#20C4D2"/>
+</svg>

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/metronlog-mark.svg">
+  <link href="/favicon.ico" rel="icon shortcut">
+  <link rel="apple-touch-icon" href="/metronlog-mark.svg">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    (function () {
+      try {
+        var stored = window.localStorage.getItem("metronlog-theme");
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var isDark = stored === "dark" || (stored !== "light" && prefersDark);
+        if (isDark) document.documentElement.classList.add("dark");
+      } catch (error) {
+        /* mantém o tema claro quando o armazenamento não está disponível */
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet">
+  <title>MetronLog | Cotação de frete com piso mínimo ANTT</title>
+  <meta name="description"
+    content="MetronLog: calcule o frete rodoviário com piso mínimo ANTT, pedágio automático, margem, impostos e mensagem pronta para enviar ao cliente." />
+  <meta name="author" content="MetronLog" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="MetronLog" />
+  <meta property="og:title" content="MetronLog | Cotação de frete rodoviário" />
+  <meta property="og:description"
+    content="Piso mínimo ANTT, pedágio, margem e impostos em uma cotação pronta para enviar ao cliente." />
+
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="MetronLog | Cotação de frete rodoviário" />
+  <meta name="twitter:description"
+    content="Piso mínimo ANTT, pedágio, margem e impostos em uma cotação pronta para enviar ao cliente." />
+</head>
+
+<body>
+  <div id="root"></div>
+  <!-- IMPORTANT: DO NOT REMOVE THIS SCRIPT TAG OR THIS VERY COMMENT! -->
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+
+</html>

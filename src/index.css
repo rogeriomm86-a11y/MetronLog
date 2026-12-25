@@ -1,0 +1,250 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Surfaces */
+    --background: 200 24% 98%;
+    --foreground: 200 32% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 200 32% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 200 32% 12%;
+
+    /* Brand - deep petrol blue */
+    --primary: 199 68% 26%;
+    --primary-foreground: 200 30% 98%;
+    --primary-hover: 199 70% 21%;
+    --primary-active: 199 72% 17%;
+    --primary-soft: 198 52% 94%;
+    --primary-soft-foreground: 199 68% 22%;
+
+    /* Texto sobre o gradiente da marca (constante nos dois temas) */
+    --brand-fg: 200 30% 98%;
+
+    --secondary: 200 20% 94%;
+    --secondary-foreground: 200 32% 16%;
+
+    --muted: 200 22% 96%;
+    --muted-foreground: 200 12% 42%;
+
+    /* Interactive tint used by shadcn hover states */
+    --accent: 198 52% 94%;
+    --accent-foreground: 199 68% 22%;
+
+    /* Money amber - reserved for freight values */
+    --money: 38 95% 52%;
+    --money-foreground: 30 45% 12%;
+    --money-strong: 32 85% 32%;
+    --money-soft: 40 96% 94%;
+    --money-soft-foreground: 32 85% 28%;
+
+    --success: 158 64% 30%;
+    --success-foreground: 0 0% 100%;
+    --success-soft: 158 48% 94%;
+    --success-soft-foreground: 158 64% 24%;
+
+    --warning: 30 88% 34%;
+    --warning-foreground: 0 0% 100%;
+    --warning-soft: 40 96% 94%;
+    --warning-soft-foreground: 30 88% 26%;
+
+    --destructive: 0 72% 42%;
+    --destructive-foreground: 0 0% 100%;
+    --destructive-soft: 0 86% 96%;
+
+    --border: 200 18% 88%;
+    --border-strong: 200 16% 76%;
+    --input: 200 18% 86%;
+    --ring: 199 68% 30%;
+
+    --radius: 12px;
+
+    /* Elevation */
+    --shadow-xs: 0 1px 2px 0 hsl(200 30% 12% / 0.05);
+    --shadow-card: 0 4px 16px -4px hsl(200 30% 12% / 0.1), 0 2px 4px -2px hsl(200 30% 12% / 0.06);
+    --shadow-elevated: 0 18px 40px -12px hsl(200 30% 12% / 0.18), 0 6px 12px -6px hsl(200 30% 12% / 0.08);
+    --shadow-glow-money: 0 0 0 1px hsl(38 95% 52% / 0.28), 0 14px 32px -10px hsl(32 90% 45% / 0.32);
+    --shadow-focus: 0 0 0 3px hsl(199 68% 30% / 0.22);
+
+    /* Gradients */
+    --gradient-brand: linear-gradient(135deg, hsl(199 72% 17%) 0%, hsl(199 68% 26%) 48%, hsl(190 55% 33%) 100%);
+    --gradient-money: linear-gradient(135deg, hsl(40 98% 60%) 0%, hsl(32 94% 52%) 55%, hsl(26 90% 48%) 100%);
+    --gradient-surface: linear-gradient(180deg, hsl(0 0% 100%) 0%, hsl(200 30% 98.5%) 100%);
+    --gradient-payout: radial-gradient(120% 120% at 0% 0%, hsl(38 95% 52% / 0.16) 0%, hsl(38 95% 52% / 0) 62%);
+    --gradient-page: radial-gradient(120% 70% at 8% -10%, hsl(199 68% 26% / 0.09) 0%, hsl(199 68% 26% / 0) 55%),
+      radial-gradient(90% 60% at 92% 0%, hsl(38 95% 52% / 0.12) 0%, hsl(38 95% 52% / 0) 52%);
+
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 240 5.3% 26.1%;
+    --sidebar-primary: 240 5.9% 10%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 240 4.8% 95.9%;
+    --sidebar-accent-foreground: 240 5.9% 10%;
+    --sidebar-border: 220 13% 91%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+
+  .dark {
+    --background: 200 34% 8%;
+    --foreground: 200 16% 96%;
+
+    --card: 200 30% 11%;
+    --card-foreground: 200 16% 96%;
+
+    --popover: 200 32% 12%;
+    --popover-foreground: 200 16% 96%;
+
+    --primary: 187 62% 55%;
+    --primary-foreground: 199 70% 10%;
+    --primary-hover: 187 62% 61%;
+    --primary-active: 187 62% 48%;
+    --primary-soft: 190 42% 18%;
+    --primary-soft-foreground: 187 72% 80%;
+
+    --brand-fg: 200 25% 97%;
+
+    --secondary: 200 22% 17%;
+    --secondary-foreground: 200 16% 92%;
+
+    --muted: 200 24% 15%;
+    --muted-foreground: 200 12% 66%;
+
+    --accent: 190 40% 19%;
+    --accent-foreground: 187 70% 82%;
+
+    --money: 38 92% 56%;
+    --money-foreground: 30 50% 9%;
+    --money-strong: 38 92% 66%;
+    --money-soft: 33 48% 17%;
+    --money-soft-foreground: 38 92% 74%;
+
+    --success: 158 52% 42%;
+    --success-foreground: 160 45% 8%;
+    --success-soft: 158 32% 16%;
+    --success-soft-foreground: 158 60% 72%;
+
+    --warning: 34 88% 56%;
+    --warning-foreground: 30 50% 9%;
+    --warning-soft: 32 45% 17%;
+    --warning-soft-foreground: 38 90% 74%;
+
+    --destructive: 0 68% 58%;
+    --destructive-foreground: 0 0% 100%;
+    --destructive-soft: 0 36% 18%;
+
+    --border: 200 20% 20%;
+    --border-strong: 200 16% 32%;
+    --input: 200 20% 22%;
+    --ring: 187 62% 52%;
+
+    --shadow-xs: 0 1px 2px 0 hsl(200 60% 2% / 0.5);
+    --shadow-card: 0 4px 16px -4px hsl(200 60% 2% / 0.55), 0 2px 4px -2px hsl(200 60% 2% / 0.45);
+    --shadow-elevated: 0 18px 40px -12px hsl(200 60% 2% / 0.7), 0 6px 12px -6px hsl(200 60% 2% / 0.5);
+    --shadow-glow-money: 0 0 0 1px hsl(38 92% 56% / 0.3), 0 14px 32px -10px hsl(32 90% 45% / 0.4);
+    --shadow-focus: 0 0 0 3px hsl(187 62% 52% / 0.32);
+
+    --gradient-brand: linear-gradient(135deg, hsl(200 42% 9%) 0%, hsl(196 46% 15%) 48%, hsl(188 50% 22%) 100%);
+    --gradient-money: linear-gradient(135deg, hsl(40 98% 62%) 0%, hsl(32 94% 55%) 55%, hsl(26 90% 50%) 100%);
+    --gradient-surface: linear-gradient(180deg, hsl(200 30% 13%) 0%, hsl(200 32% 10.5%) 100%);
+    --gradient-payout: radial-gradient(120% 120% at 0% 0%, hsl(38 95% 52% / 0.14) 0%, hsl(38 95% 52% / 0) 62%);
+    --gradient-page: radial-gradient(120% 70% at 8% -10%, hsl(190 62% 45% / 0.18) 0%, hsl(190 62% 45% / 0) 55%),
+      radial-gradient(90% 60% at 92% 0%, hsl(38 95% 52% / 0.1) 0%, hsl(38 95% 52% / 0) 52%);
+
+    --sidebar-background: 200 30% 10%;
+    --sidebar-foreground: 200 16% 92%;
+    --sidebar-primary: 187 62% 55%;
+    --sidebar-primary-foreground: 199 70% 10%;
+    --sidebar-accent: 190 40% 19%;
+    --sidebar-accent-foreground: 187 70% 82%;
+    --sidebar-border: 200 20% 20%;
+    --sidebar-ring: 187 62% 52%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  :root {
+    color-scheme: light;
+  }
+
+  .dark {
+    color-scheme: dark;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    transition: background-color 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  ::selection {
+    background: hsl(var(--money) / 0.35);
+    color: hsl(var(--foreground));
+  }
+}
+
+@layer components {
+  .label-caps {
+    @apply text-[11px] font-semibold uppercase tracking-[0.09em] text-muted-foreground;
+  }
+
+  .num {
+    @apply font-display tabular-nums;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  .panel {
+    @apply rounded-xl border border-border bg-card shadow-card;
+  }
+
+  .chip {
+    @apply inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold leading-none;
+  }
+
+  .chip-muted {
+    @apply bg-secondary text-secondary-foreground;
+  }
+
+  .chip-money {
+    @apply bg-money-soft text-money-soft-foreground;
+  }
+
+  .chip-auto {
+    @apply bg-warning-soft text-warning-soft-foreground;
+  }
+
+  .chip-success {
+    @apply bg-success-soft text-success-soft-foreground;
+  }
+
+  .chip-danger {
+    @apply bg-destructive-soft text-destructive;
+  }
+
+  .skeleton-bar {
+    @apply rounded-sm bg-muted;
+    background-image: linear-gradient(90deg, hsl(var(--muted)) 0%, hsl(var(--border)) 50%, hsl(var(--muted)) 100%);
+    background-size: 200% 100%;
+  }
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  min-height: 100%;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

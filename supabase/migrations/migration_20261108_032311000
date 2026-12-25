@@ -1,0 +1,19 @@
+alter table public.metronlog_profiles
+  add column if not exists last_login_at timestamptz;
+
+-- O administrador pode ver os dispositivos de todas as contas (somente leitura).
+create policy "metronlog_devices_admin_read"
+  on public.metronlog_devices for select to authenticated
+  using (public.metronlog_is_admin());
+
+-- Preenche o último acesso das contas que já usaram o app, com base na
+-- última atividade registrada do dispositivo.
+update public.metronlog_profiles p
+   set last_login_at = d.last_seen
+  from (
+    select user_id, max(last_seen_at) as last_seen
+      from public.metronlog_devices
+     group by user_id
+  ) d
+ where d.user_id = p.user_id
+   and p.last_login_at is null;

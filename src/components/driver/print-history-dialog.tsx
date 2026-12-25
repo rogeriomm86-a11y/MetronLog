@@ -1,0 +1,187 @@
+import { useEffect, useState } from "react";
+import { Check, FileText, ListTree, Printer, Truck } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
+import { plateLabel } from "@/lib/history/plate";
+import type { PrintMode } from "@/lib/history/print";
+
+type PrintHistoryDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  periodLabel: string;
+  plates: string[];
+  onPrint: (plates: string[], mode: PrintMode) => void;
+};
+
+const FORMATS: {
+  mode: PrintMode;
+  title: string;
+  description: string;
+  icon: typeof FileText;
+}[] = [
+  {
+    mode: "resumo",
+    title: "Resumo",
+    description: "Totais do relatório, resumo por veículo e comparativo de períodos.",
+    icon: FileText,
+  },
+  {
+    mode: "detalhado",
+    title: "Detalhado",
+    description: "Inclui cada viagem, a composição dos custos e as despesas extras por veículo.",
+    icon: ListTree,
+  },
+];
+
+export const PrintHistoryDialog = ({
+  open,
+  onOpenChange,
+  periodLabel,
+  plates,
+  onPrint,
+}: PrintHistoryDialogProps) => {
+  const [mode, setMode] = useState<PrintMode>("detalhado");
+  const [selected, setSelected] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (open) setSelected([]);
+  }, [open]);
+
+  const togglePlate = (plate: string) => {
+    setSelected((current) =>
+      current.includes(plate) ? current.filter((item) => item !== plate) : [...current, plate],
+    );
+  };
+
+  const allSelected = selected.length === 0;
+  const scopeLabel = allSelected
+    ? "Todos os veículos"
+    : selected.length === 1
+      ? plateLabel(selected[0])
+      : `${selected.length} veículos`;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Imprimir relatório</DialogTitle>
+          <DialogDescription>{periodLabel}</DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          <div>
+            <p className="label-caps mb-2">Veículos</p>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                aria-pressed={allSelected}
+                onClick={() => setSelected([])}
+                className={cn(
+                  "chip gap-1 transition-colors duration-150 ease-out",
+                  allSelected
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-secondary text-secondary-foreground hover:bg-primary-soft hover:text-primary-soft-foreground",
+                )}
+              >
+                {allSelected ? <Check className="h-3 w-3" /> : null}
+                Todos os veículos
+              </button>
+
+              {plates.map((plate) => {
+                const active = selected.includes(plate);
+                return (
+                  <button
+                    key={plate || "sem-placa"}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => togglePlate(plate)}
+                    className={cn(
+                      "chip gap-1 transition-colors duration-150 ease-out",
+                      active
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-secondary text-secondary-foreground hover:bg-primary-soft hover:text-primary-soft-foreground",
+                    )}
+                  >
+                    {active ? <Check className="h-3 w-3" /> : <Truck className="h-3 w-3" />}
+                    {plateLabel(plate)}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-[11.5px] leading-snug text-muted-foreground">
+              Marque um veículo para imprimir individual, mais de um para o conjunto, ou deixe
+              “Todos os veículos” para o relatório geral.
+            </p>
+          </div>
+
+          <div>
+            <p className="label-caps mb-2">Formato</p>
+            <div className="space-y-2">
+              {FORMATS.map((format) => {
+                const active = format.mode === mode;
+                const Icon = format.icon;
+                return (
+                  <button
+                    key={format.mode}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setMode(format.mode)}
+                    className={cn(
+                      "flex w-full items-start gap-3 rounded-lg border px-3.5 py-3 text-left transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:shadow-focus",
+                      active
+                        ? "border-primary/45 bg-primary-soft/60"
+                        : "border-border bg-card hover:border-border-strong hover:bg-muted/40",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md",
+                        active
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-secondary text-secondary-foreground",
+                      )}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-[13px] font-semibold text-foreground">
+                        {format.title}
+                      </span>
+                      <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">
+                        {format.description}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <p className="rounded-lg border border-dashed border-border bg-muted/40 px-3 pt-2.5 pb-2.5 text-[11.5px] leading-snug text-muted-foreground">
+            Escopo: <span className="font-semibold text-foreground">{scopeLabel}</span>. O relatório
+            abre a janela de impressão para imprimir ou salvar em PDF.
+          </p>
+        </div>
+
+        <DialogFooter className="gap-2">
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            Cancelar
+          </Button>
+          <Button type="button" onClick={() => onPrint(selected, mode)}>
+            <Printer />
+            Imprimir
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};

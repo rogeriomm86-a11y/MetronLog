@@ -1,0 +1,9 @@
+alter table public.metronlog_driver_trips
+  add column if not exists vehicle_plate text;
+
+create index if not exists metronlog_driver_trips_user_plate_idx
+  on public.metronlog_driver_trips (user_id, vehicle_plate);
+
+update public.metronlog_driver_trips
+   set vehicle_plate = upper(regexp_replace(vehicle_plate, '[^A-Za-z0-9]', '', 'g'))
+ where vehicle_plate is not null;
