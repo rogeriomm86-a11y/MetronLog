@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle, CalendarRange, Printer, RefreshCw, Truck } from "lucide-react";
+import { AlertTriangle, CalendarRange, MessageCircle, Printer, RefreshCw, Truck } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -8,6 +8,7 @@ import { HistorySummaryCard } from "@/components/driver/history-summary-card";
 import { HistoryPeriodComparison } from "@/components/driver/history-period-comparison";
 import { HistoryTripList } from "@/components/driver/history-trip-list";
 import { PrintHistoryDialog } from "@/components/driver/print-history-dialog";
+import { SendHistoryDialog } from "@/components/driver/send-history-dialog";
 import { printHistory, type PrintMode } from "@/lib/history/print";
 import { plateLabel, sortPlates } from "@/lib/history/plate";
 import { cn } from "@/lib/utils";
@@ -66,6 +67,7 @@ const HistoryEmpty = () => (
 
 export const TripHistoryView = ({ history }: { history: TripHistory }) => {
   const [printOpen, setPrintOpen] = useState(false);
+  const [sendOpen, setSendOpen] = useState(false);
 
   if (history.loading) return <HistoryLoading />;
 
@@ -112,16 +114,16 @@ export const TripHistoryView = ({ history }: { history: TripHistory }) => {
                   <> · <span className="font-semibold text-foreground">{plateLabel(history.selectedPlate)}</span></>
                 ) : null}
               </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="self-start sm:self-auto"
-                onClick={() => setPrintOpen(true)}
-              >
-                <Printer />
-                Imprimir
-              </Button>
+              <div className="flex gap-2 self-start sm:self-auto">
+                <Button type="button" variant="outline" size="sm" onClick={() => setSendOpen(true)}>
+                  <MessageCircle />
+                  WhatsApp
+                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => setPrintOpen(true)}>
+                  <Printer />
+                  Imprimir
+                </Button>
+              </div>
             </div>
 
             {history.plates.length > 1 ? (
@@ -196,6 +198,8 @@ export const TripHistoryView = ({ history }: { history: TripHistory }) => {
         plates={periodPlates}
         onPrint={handlePrint}
       />
+
+      <SendHistoryDialog open={sendOpen} onOpenChange={setSendOpen} history={history} />
     </div>
   );
 };
