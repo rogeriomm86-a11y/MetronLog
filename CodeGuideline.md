@@ -26,9 +26,12 @@ project-root/
 - **src/components/**: All UI components.  
   - **ui/**: Contains atomic and composite UI components.  
   - **error-boundary/**: The shared error fallback (`error-fallback.tsx`) and the route-level `errorElement` (`route-error-boundary.tsx`).  
+  - **settings/**: Aba "Config" (somente admin): `settings-panel.tsx` e a conexão do WhatsApp (`whatsapp-connection-card.tsx`, `whatsapp-qr-view.tsx`, `whatsapp-disconnect-dialog.tsx`, `whatsapp-status-badge.tsx`, `whatsapp-test-message-card.tsx`).
   - *Group related components into subdirectories if they share a domain or feature (e.g., `form/`, `charts/`).*
 - **src/hooks/**: Custom React hooks. Each file should export a single hook focused on one responsibility.
 - **src/lib/**: Utility functions and libraries that are not React components or hooks.
+  - **whatsapp/waha-api.ts**: Cliente da WAHA (WhatsApp HTTP API): sessão, QR code, pareamento e envio de texto. Chama `/waha-api/*`, que o servidor do Vite repassa ao container `waha` com a chave `WAHA_API_KEY` (ver `docker-compose.yml` e `vite.config.ts`).
+- **src/hooks/use-whatsapp-session.ts**: Acompanha status, QR code e perfil da sessão do WhatsApp (polling).
 - **src/pages/**: All route-level pages.  
   - *Each page should have its own subdirectory if it contains more than a single file or has related logic/components.*
 - **src/App.tsx**: Sets up global providers.

@@ -13,12 +13,42 @@ services:
     environment:
       # Bind mount do Windows não propaga eventos de arquivo: usar polling
       - VITE_USE_POLLING=true
+      # Proxy /waha-api -> WAHA (a chave fica só no servidor do Vite)
+      - WAHA_URL=http://waha:3000
+      - WAHA_API_KEY=${WAHA_API_KEY:?defina WAHA_API_KEY no .env}
     env_file:
       - path: .env
         required: false
+    depends_on:
+      - waha
     stdin_open: true
     tty: true
+
+  # WhatsApp HTTP API (https://waha.devlike.pro) - edição Core (gratuita, 1 sessão "default")
+  waha:
+    image: devlikeapro/waha:latest
+    container_name: metronlog-waha
+    restart: unless-stopped
+    ports:
+      # Só acessível desta máquina (dashboard em http://localhost:3000/dashboard)
+      - "127.0.0.1:3000:3000"
+    environment:
+      - WAHA_API_KEY=${WAHA_API_KEY:?defina WAHA_API_KEY no .env}
+      - WAHA_DASHBOARD_ENABLED=true
+      - WAHA_DASHBOARD_USERNAME=${WAHA_DASHBOARD_USERNAME:-admin}
+      - WAHA_DASHBOARD_PASSWORD=${WAHA_DASHBOARD_PASSWORD:?defina WAHA_DASHBOARD_PASSWORD no .env}
+      - WHATSAPP_SWAGGER_USERNAME=${WAHA_DASHBOARD_USERNAME:-admin}
+      - WHATSAPP_SWAGGER_PASSWORD=${WAHA_DASHBOARD_PASSWORD}
+      - WHATSAPP_DEFAULT_ENGINE=WEBJS
+      - WAHA_PRINT_QR=false
+      - WAHA_LOG_FORMAT=PRETTY
+    volumes:
+      # Sessão do WhatsApp persiste entre reinícios (não precisa escanear de novo)
+      - waha_sessions:/app/.sessions
+      - waha_media:/app/.media
 
 volumes:
   node_modules:
   pnpm_store:
+  waha_sessions:
+  waha_media:

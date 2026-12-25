@@ -18,7 +18,19 @@ export default defineConfig(({
       host: "::",
       port: 8080,
       // Em Docker no Windows os eventos de arquivo não chegam ao container
-      watch: process.env.VITE_USE_POLLING ? { usePolling: true, interval: 300 } : undefined
+      watch: process.env.VITE_USE_POLLING ? { usePolling: true, interval: 300 } : undefined,
+      // WhatsApp (WAHA): o navegador chama /waha-api/* e o servidor do Vite repassa ao
+      // WAHA com a chave. A chave nunca vai para o bundle do navegador.
+      proxy: process.env.WAHA_URL
+        ? {
+            "/waha-api": {
+              target: process.env.WAHA_URL,
+              changeOrigin: true,
+              rewrite: (p: string) => p.replace(/^\/waha-api/, ""),
+              headers: { "X-Api-Key": process.env.WAHA_API_KEY ?? "" }
+            }
+          }
+        : undefined
     },
     plugins: plugins.filter(Boolean) as PluginOption[],
     resolve: {

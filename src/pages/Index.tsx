@@ -9,6 +9,7 @@ import { ResultsPanel } from "@/components/quote/results-panel";
 import { MobileSummaryBar } from "@/components/quote/mobile-summary-bar";
 import { DriverPanel } from "@/components/driver/driver-panel";
 import { AdminPanel } from "@/components/admin/admin-panel";
+import { SettingsPanel } from "@/components/settings/settings-panel";
 import { useAuth } from "@/components/auth/auth-provider";
 import { PageModeTabs, type PageMode } from "@/components/shared/page-mode-tabs";
 import { useFreightQuote } from "@/hooks/use-freight-quote";
@@ -30,6 +31,11 @@ const PAGE_COPY: Record<PageMode, { title: string; description: string }> = {
     title: "Contas de acesso",
     description:
       "Crie e gerencie os acessos da sua equipe e dos clientes. Cada conta recebe um login e uma senha provisória.",
+  },
+  config: {
+    title: "Configurações",
+    description:
+      "Conecte o número de WhatsApp que envia as mensagens automáticas e acompanhe o status da conexão.",
   },
 };
 
@@ -80,6 +86,12 @@ const Index = () => {
           {isAdmin ? (
             <TabsContent value="contas" className="mt-0">
               <AdminPanel />
+            </TabsContent>
+          ) : null}
+
+          {isAdmin ? (
+            <TabsContent value="config" className="mt-0">
+              <SettingsPanel />
             </TabsContent>
           ) : null}
         </Tabs>
