@@ -1,0 +1,23 @@
+{
+  "name": "metronlog-assistant",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Assistente de chat do MetronLog (provedor de IA trocável: Claude ou DeepSeek).",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "node --experimental-strip-types --no-warnings src/server.ts",
+    "dev": "node --watch --experimental-strip-types --no-warnings src/server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "openai": "^7.82.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.2"
+  }
+}

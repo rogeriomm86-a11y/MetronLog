@@ -10,6 +10,7 @@ import { MobileSummaryBar } from "@/components/quote/mobile-summary-bar";
 import { DriverPanel } from "@/components/driver/driver-panel";
 import { AdminPanel } from "@/components/admin/admin-panel";
 import { SettingsPanel } from "@/components/settings/settings-panel";
+import { AssistantWidget } from "@/components/assistant/assistant-widget";
 import { useAuth } from "@/components/auth/auth-provider";
 import { PageModeTabs, type PageMode } from "@/components/shared/page-mode-tabs";
 import { useFreightQuote } from "@/hooks/use-freight-quote";
@@ -100,6 +101,8 @@ const Index = () => {
           {BRAND.name} · {BRAND.tagline} · coeficientes {ANTT_SOURCE.update}
         </p>
       </main>
+
+      <AssistantWidget />
     </div>
   );
 };

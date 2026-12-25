@@ -21,16 +21,28 @@ export default defineConfig(({
       watch: process.env.VITE_USE_POLLING ? { usePolling: true, interval: 300 } : undefined,
       // WhatsApp (WAHA): o navegador chama /waha-api/* e o servidor do Vite repassa ao
       // WAHA com a chave. A chave nunca vai para o bundle do navegador.
-      proxy: process.env.WAHA_URL
-        ? {
-            "/waha-api": {
-              target: process.env.WAHA_URL,
-              changeOrigin: true,
-              rewrite: (p: string) => p.replace(/^\/waha-api/, ""),
-              headers: { "X-Api-Key": process.env.WAHA_API_KEY ?? "" }
+      // Assistente de chat: /assistant-api/* -> server/assistant (a chave da IA fica lá).
+      proxy: {
+        ...(process.env.WAHA_URL
+          ? {
+              "/waha-api": {
+                target: process.env.WAHA_URL,
+                changeOrigin: true,
+                rewrite: (p: string) => p.replace(/^\/waha-api/, ""),
+                headers: { "X-Api-Key": process.env.WAHA_API_KEY ?? "" }
+              }
             }
-          }
-        : undefined
+          : {}),
+        ...(process.env.ASSISTANT_URL
+          ? {
+              "/assistant-api": {
+                target: process.env.ASSISTANT_URL,
+                changeOrigin: true,
+                rewrite: (p: string) => p.replace(/^\/assistant-api/, "")
+              }
+            }
+          : {})
+      }
     },
     plugins: plugins.filter(Boolean) as PluginOption[],
     resolve: {

@@ -27,13 +27,17 @@ project-root/
   - **ui/**: Contains atomic and composite UI components.  
   - **error-boundary/**: The shared error fallback (`error-fallback.tsx`) and the route-level `errorElement` (`route-error-boundary.tsx`).  
   - **settings/**: Aba "Config" (somente admin): `settings-panel.tsx` e a conexão do WhatsApp (`whatsapp-connection-card.tsx`, `whatsapp-qr-view.tsx`, `whatsapp-disconnect-dialog.tsx`, `whatsapp-status-badge.tsx`, `whatsapp-test-message-card.tsx`).
+  - **assistant/**: Chat de ajuda flutuante (canto inferior direito): `assistant-widget.tsx` (botão), `assistant-panel.tsx` (janela) e `assistant-message.tsx` (bolhas com markdown mínimo). Montado em `pages/Index.tsx`.
   - *Group related components into subdirectories if they share a domain or feature (e.g., `form/`, `charts/`).*
 - **src/hooks/**: Custom React hooks. Each file should export a single hook focused on one responsibility.
 - **src/lib/**: Utility functions and libraries that are not React components or hooks.
   - **whatsapp/waha-api.ts**: Cliente da WAHA (WhatsApp HTTP API): sessão, QR code, pareamento e envio de texto. Chama `/waha-api/*`, que o servidor do Vite repassa ao container `waha` com a chave `WAHA_API_KEY` (ver `docker-compose.yml` e `vite.config.ts`).
   - **whatsapp/phone.ts**: Máscara, validação e conversão para formato internacional de telefones BR.
+  - **assistant/assistant-api.ts**: Envia a conversa para `/assistant-api/chat` (proxy do Vite → `server/assistant`) com o token do Supabase e lê a resposta em streaming.
 - **src/hooks/use-whatsapp-session.ts**: Acompanha status, QR code e perfil da sessão do WhatsApp (polling).
 - **src/hooks/use-whatsapp-connected.ts**: Só diz se o número da empresa está conectado (usado no envio da cotação).
+- **src/hooks/use-assistant-chat.ts**: Estado da conversa com o assistente (histórico na sessionStorage, envio, parar, nova conversa).
+- **server/assistant/**: Servidor Node (TypeScript) do assistente, fora do bundle do app. Provedor de IA trocável (`src/providers/`: Claude ou DeepSeek, por `ASSISTANT_PROVIDER`). O manual que o assistente usa fica em `src/knowledge.ts`: **atualize-o sempre que uma tela mudar.**
 - **src/pages/**: All route-level pages.  
   - *Each page should have its own subdirectory if it contains more than a single file or has related logic/components.*
 - **src/App.tsx**: Sets up global providers.

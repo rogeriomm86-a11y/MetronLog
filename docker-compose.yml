@@ -16,13 +16,35 @@ services:
       # Proxy /waha-api -> WAHA (a chave fica só no servidor do Vite)
       - WAHA_URL=http://waha:3000
       - WAHA_API_KEY=${WAHA_API_KEY:?defina WAHA_API_KEY no .env}
-    env_file:
-      - path: .env
-        required: false
+      # Proxy /assistant-api -> servidor do assistente (rede interna do Docker)
+      - ASSISTANT_URL=http://assistant:8787
+    # Sem env_file: o Vite já lê as VITE_* do .env montado, e as chaves de IA
+    # não precisam (nem devem) estar no container do front-end.
     depends_on:
       - waha
+      - assistant
     stdin_open: true
     tty: true
+
+  # Assistente de chat (server/assistant): provedor de IA trocável por ASSISTANT_PROVIDER.
+  # Sem porta publicada: só o proxy do Vite fala com ele.
+  assistant:
+    build: ./server/assistant
+    container_name: metronlog-assistant
+    restart: unless-stopped
+    volumes:
+      # Editou o servidor ou o manual (knowledge.ts)? docker compose restart assistant
+      - ./server/assistant/src:/app/src
+    environment:
+      - ASSISTANT_PROVIDER=${ASSISTANT_PROVIDER:-claude}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - ANTHROPIC_MODEL=${ANTHROPIC_MODEL:-claude-opus-5-6}
+      - ASSISTANT_EFFORT=${ASSISTANT_EFFORT:-low}
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
+      - DEEPSEEK_MODEL=${DEEPSEEK_MODEL:-deepseek-flash}
+      # Supabase do projeto (valores públicos, os mesmos de src/integrations/supabase/client.ts)
+      - SUPABASE_URL=${SUPABASE_URL:-https://spb-t4nz9n8eot4q927n.supabase.opentrust.net}
+      - SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY:-eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiIsInJlZiI6InNwYi10NG56OW44ZW90NHE5MjduIiwiaXNzIjoic3VwYWJhc2UiLCJpYXQiOjE3OTMyMjM2MjIsImV4cCI6MjEwODc5OTYyMn0._SAB4XBViz6aEj1Lzxi4kg5qrQOvRprpZjQdMVlyWAs}
 
   # WhatsApp HTTP API (https://waha.devlike.pro) - edição Core (gratuita, 1 sessão "default")
   waha:
