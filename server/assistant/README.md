@@ -12,7 +12,7 @@ ANTHROPIC_API_KEY=...            # se claude
 DEEPSEEK_API_KEY=...             # se deepseek
 ```
 
-Opcionais: `ANTHROPIC_MODEL` (padrão `claude-opus-5-6`), `ASSISTANT_EFFORT` (padrão `low`), `DEEPSEEK_MODEL` (padrão `deepseek-flash`).
+Opcionais: `ANTHROPIC_MODEL` (padrão `claude-sonnet-5-6`), `ASSISTANT_EFFORT` (padrão `low`), `DEEPSEEK_MODEL` (padrão `deepseek-flash`).
 
 Depois: `docker compose up -d assistant`. Para conferir: `curl localhost:8080/assistant-api/health`.
 

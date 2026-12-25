@@ -10,7 +10,7 @@ const REFUSAL_NOTE =
 /** Claude (Anthropic) via SDK oficial. Chave em ANTHROPIC_API_KEY. */
 export const createClaudeProvider = (): ChatProvider => {
   const client = new Anthropic();
-  const model = process.env.ANTHROPIC_MODEL || "claude-opus-5-6";
+  const model = process.env.ANTHROPIC_MODEL || "claude-sonnet-5-6";
   const effort = (process.env.ASSISTANT_EFFORT || "low") as Effort;
 
   return {
