@@ -100,11 +100,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         return;
       }
 
+      // Carrega o perfil antes de guardar a sessão: com a sessão sem perfil, o AuthGate
+      // mostraria "Acesso sem perfil" por um instante a cada login.
+      if (nextSession?.user) await loadProfile(nextSession.user.id);
       setSession(nextSession);
 
-      if (nextSession?.user) {
-        await loadProfile(nextSession.user.id);
-      } else {
+      if (!nextSession?.user) {
         setProfile(null);
         registeredRef.current = null;
       }

@@ -117,7 +117,11 @@ export const uploadReceipt = async (
   if (!userData.user) throw new Error("Sessão expirada. Entre novamente.");
 
   const extension = Object.entries(MIME_BY_EXTENSION).find(([, mime]) => mime === mimeType)?.[0];
-  const filePath = `${userData.user.id}/${trip.id}/${crypto.randomUUID()}.${extension}`;
+  // getRandomValues, e não randomUUID: este só existe em HTTPS ou localhost.
+  const random = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  const filePath = `${userData.user.id}/${trip.id}/${random}.${extension}`;
 
   const { error: uploadError } = await supabase.storage
     .from(RECEIPTS_BUCKET)

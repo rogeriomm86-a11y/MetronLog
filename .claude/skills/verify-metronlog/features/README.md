@@ -7,6 +7,7 @@ This directory is the maintained list of Metronlog's user-facing features and ho
 | Login, invalid login, forgot password, logout | [acesso-login.md](acesso-login.md) | only for login/logout | no | no |
 | Freight quote calculator | [cotacao-frete.md](cotacao-frete.md) | yes | no | no |
 | "Vale a pena?" trip analysis and history | [vale-a-pena.md](vale-a-pena.md) | yes | no | no (saving is out of scope) |
+| Receipts tab (Histórico → Comprovantes) | [comprovantes.md](comprovantes.md) | yes | no | yes: one test PDF, always removed |
 | AI help assistant | [assistente.md](assistente.md) | yes | no | no (spends AI tokens) |
 | Account management (admin) | [contas-admin.md](contas-admin.md) | yes | yes | no |
 | WhatsApp connection (admin) | [config-whatsapp.md](config-whatsapp.md) | yes | yes | no |
