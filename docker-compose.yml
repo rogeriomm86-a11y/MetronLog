@@ -3,7 +3,8 @@ services:
     build: .
     container_name: metronlog-web
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
+      - "[::1]:8080:8080"
     volumes:
       # Código-fonte montado do Windows -> hot reload
       - .:/app
