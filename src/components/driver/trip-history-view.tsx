@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { AlertTriangle, CalendarRange, MessageCircle, Printer, RefreshCw, Truck } from "lucide-react";
+import { AlertTriangle, BarChart3, CalendarRange, MessageCircle, Paperclip, Printer, RefreshCw, Truck } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { HistoryClosingCard } from "@/components/driver/history-closing-card";
 import { HistorySummaryCard } from "@/components/driver/history-summary-card";
+import { HistoryReceiptsView } from "@/components/driver/history-receipts-view";
 import { HistoryPeriodComparison } from "@/components/driver/history-period-comparison";
 import { HistoryTripList } from "@/components/driver/history-trip-list";
 import { PrintHistoryDialog } from "@/components/driver/print-history-dialog";
@@ -166,23 +168,43 @@ export const TripHistoryView = ({ history }: { history: TripHistory }) => {
             ) : null}
           </div>
 
-          <HistorySummaryCard history={history} />
+          <Tabs defaultValue="resumo">
+            <TabsList className="h-9 w-auto">
+              <TabsTrigger value="resumo" className="h-7 flex-none px-3 text-[12.5px]">
+                <BarChart3 className="h-3.5 w-3.5" />
+                Resumo
+              </TabsTrigger>
+              <TabsTrigger value="comprovantes" className="h-7 flex-none px-3 text-[12.5px]">
+                <Paperclip className="h-3.5 w-3.5" />
+                Comprovantes
+              </TabsTrigger>
+            </TabsList>
 
-          
-          <HistoryPeriodComparison
-            periods={history.periods}
-            selectedKey={history.selectedPeriodKey}
-            currentKey={history.currentPeriod.key}
-            onSelect={history.selectPeriod}
-          />
-          <HistoryTripList
-            trips={history.selectedTrips}
-            periodLabel={history.selectedPeriod?.period.label ?? ""}
-            saving={history.saving}
-            onUpdate={history.editTrip}
-            onDuplicate={history.duplicateTrip}
-            onDelete={history.removeTrip}
-          />
+            <TabsContent value="resumo" className="mt-4 space-y-4">
+              <HistorySummaryCard history={history} />
+              <HistoryPeriodComparison
+                periods={history.periods}
+                selectedKey={history.selectedPeriodKey}
+                currentKey={history.currentPeriod.key}
+                onSelect={history.selectPeriod}
+              />
+              <HistoryTripList
+                trips={history.selectedTrips}
+                periodLabel={history.selectedPeriod?.period.label ?? ""}
+                saving={history.saving}
+                onUpdate={history.editTrip}
+                onDuplicate={history.duplicateTrip}
+                onDelete={history.removeTrip}
+              />
+            </TabsContent>
+
+            <TabsContent value="comprovantes" className="mt-4">
+              <HistoryReceiptsView
+                trips={history.selectedTrips}
+                periodLabel={history.selectedPeriod?.period.label ?? ""}
+              />
+            </TabsContent>
+          </Tabs>
         </>
       )}
 

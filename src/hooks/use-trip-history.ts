@@ -16,6 +16,7 @@ import {
   type TripInput,
   type TripRecord,
 } from "@/lib/history/trips";
+import { deleteTripReceiptFiles } from "@/lib/history/receipts";
 
 const CLOSING_DAY_KEY = "metronlog-closing-day";
 export const DEFAULT_CLOSING_DAY = 25;
@@ -131,6 +132,8 @@ export const useTripHistory = (): TripHistory => {
   }, []);
 
   const removeTrip = useCallback(async (id: string) => {
+    // Os arquivos ficam no Storage: apaga antes, senão sobram sem dono depois da viagem.
+    await deleteTripReceiptFiles(id).catch((filesError: unknown) => console.error(filesError));
     await deleteTrip(id);
     setTrips((current) => current.filter((trip) => trip.id !== id));
   }, []);

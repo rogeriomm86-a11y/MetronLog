@@ -3483,6 +3483,48 @@ export type Database = {
         }
         Relationships: []
       }
+      metronlog_trip_receipts: {
+        Row: {
+          cost_key: string
+          cost_label: string
+          cost_value: number
+          created_at: string
+          file_name: string
+          file_path: string
+          id: string
+          mime_type: string
+          size_bytes: number
+          trip_id: string
+          user_id: string
+        }
+        Insert: {
+          cost_key: string
+          cost_label: string
+          cost_value?: number
+          created_at?: string
+          file_name: string
+          file_path: string
+          id?: string
+          mime_type: string
+          size_bytes: number
+          trip_id: string
+          user_id?: string
+        }
+        Update: {
+          cost_key?: string
+          cost_label?: string
+          cost_value?: number
+          created_at?: string
+          file_name?: string
+          file_path?: string
+          id?: string
+          mime_type?: string
+          size_bytes?: number
+          trip_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       metronlog_profiles: {
         Row: {
           created_at: string

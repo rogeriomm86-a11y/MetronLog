@@ -1,0 +1,61 @@
+-- Comprovantes (PDF, PNG ou JPG) dos custos de cada viagem do histórico.
+create table if not exists public.metronlog_trip_receipts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  trip_id uuid not null references public.metronlog_driver_trips (id) on delete cascade,
+  cost_key text not null,
+  cost_label text not null,
+  cost_value numeric(12,2) not null default 0,
+  file_path text not null unique,
+  file_name text not null,
+  mime_type text not null check (mime_type in ('application/pdf', 'image/png', 'image/jpeg')),
+  size_bytes integer not null check (size_bytes > 0 and size_bytes <= 10485760),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists metronlog_trip_receipts_user_trip_idx
+  on public.metronlog_trip_receipts (user_id, trip_id);
+
+alter table public.metronlog_trip_receipts enable row level security;
+
+create policy "metronlog_trip_receipts_select_own"
+  on public.metronlog_trip_receipts for select to authenticated
+  using (auth.uid() = user_id);
+
+create policy "metronlog_trip_receipts_insert_own"
+  on public.metronlog_trip_receipts for insert to authenticated
+  with check (
+    auth.uid() = user_id
+    and split_part(file_path, '/', 1) = auth.uid()::text
+    and exists (
+      select 1 from public.metronlog_driver_trips t
+       where t.id = trip_id and t.user_id = auth.uid()
+    )
+  );
+
+create policy "metronlog_trip_receipts_delete_own"
+  on public.metronlog_trip_receipts for delete to authenticated
+  using (auth.uid() = user_id);
+
+-- Bucket privado: cada usuário só lê e grava na pasta com o próprio id.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'metronlog-receipts',
+  'metronlog-receipts',
+  false,
+  10485760,
+  array['application/pdf', 'image/png', 'image/jpeg']
+)
+on conflict (id) do nothing;
+
+create policy "metronlog_receipts_objects_select_own"
+  on storage.objects for select to authenticated
+  using (bucket_id = 'metronlog-receipts' and (storage.foldername(name))[1] = auth.uid()::text);
+
+create policy "metronlog_receipts_objects_insert_own"
+  on storage.objects for insert to authenticated
+  with check (bucket_id = 'metronlog-receipts' and (storage.foldername(name))[1] = auth.uid()::text);
+
+create policy "metronlog_receipts_objects_delete_own"
+  on storage.objects for delete to authenticated
+  using (bucket_id = 'metronlog-receipts' and (storage.foldername(name))[1] = auth.uid()::text);
