@@ -73,7 +73,7 @@ O tipo de carga e o número de eixos definem o coeficiente da tabela ANTT.
 - Enquanto a rota é recalculada, os valores ficam esmaecidos e o envio fica bloqueado até atualizar.
 
 # Aba "Vale a pena?" (painel do motorista)
-Tem duas sub-abas: **Analisar viagem** e **Histórico**.
+Tem duas sub-abas: **Analisar viagem** e **Histórico** (consultas de rota salvas).
 
 ## Analisar viagem
 - **Rota**: origem, destino e **Eixos do veículo**. KM e pedágio são calculados como na cotação (podem ser editados; há botões para voltar ao automático e **Recalcular rota**). Em **Trechos sem carga** informe os km rodados vazio para buscar a carga e a volta sem carga, que entram no diesel e nos custos.
@@ -81,23 +81,40 @@ Tem duas sub-abas: **Analisar viagem** e **Histórico**.
 - **Despesas adicionais**: use **Adicionar despesa** para lançar descrição, categoria e valor. Categorias: Caminhão, Manutenção, Borracharia, Lavagem do caminhão, Mercado / alimentação, Caixinha, Chapa / ajudante, Pedágio extra, Combustível extra, Multas, Seguro e Outros.
 - **Resultado**: mostra a **Sobra para o caminhão** (ou **Prejuízo**), a margem sobre o frete recebido, o lucro por km, o custo por km, **Para onde vai o frete** (divisão dos custos), as despesas por categoria e o **Frete mínimo (empata)**, que é o menor frete que cobre todos os custos.
 - Veredito: **Vale a pena** com margem de 20% ou mais; **Margem apertada** entre 8% e 20%; **Frete baixo** abaixo de 8%; **Prejuízo** quando os custos passam do frete.
-- **Salvar no histórico** abre a janela para informar **Placa do veículo**, **Data de carregamento** e **Data de descarga** (opcional, se a viagem ainda não terminou) → **Salvar viagem**.
+- **Salvar consulta** guarda a rota e o resultado no **Histórico** de consultas (não é viagem realizada).
+- **Incluir no controle de frota** abre a janela para informar **Placa do veículo**, **Motorista** (opcional, entre os cadastrados), **Data de carregamento** e **Data de descarga** (opcional) → **Incluir viagem**. A viagem entra como realizada na aba **Controle de frota**.
 
-## Histórico
-- O histórico fica salvo na conta e aparece em qualquer aparelho em que a pessoa entrar.
-- **Fechamento no dia**: define o dia em que o mês fecha (Dia 1 = mês cheio). Com fechamento no dia D, o período vai do dia D+1 do mês anterior até o dia D do mês atual. As viagens entram no período pela data de carregamento.
+## Histórico (consultas)
+- Lista as consultas salvas com rota, data da consulta, KM, frete, custos, margem e sobra. Com mais de 3 consultas aparece a busca por cidade.
+- O ícone de caminhão inclui a consulta no Controle de frota como viagem realizada; a lixeira remove a consulta (as viagens do controle não mudam).
+
+# Aba "Controle de frota"
+Tem duas sub-abas: **Viagens realizadas** e **Motoristas**.
+
+## Viagens realizadas
+- **Incluir viagem** abre o formulário para lançar uma viagem feita direto no controle: datas, placa, motorista, origem, destino, distância, frete recebido (receita), diesel, pedágio, depreciação, comissão e despesas adicionais. Custos, sobra e margem são calculados.
+- Também dá para incluir a partir do "Vale a pena?" (**Incluir no controle de frota**) ou de uma consulta do Histórico.
+- As viagens ficam salvas na conta e aparecem em qualquer aparelho em que a pessoa entrar.
+- **Fechamento e períodos**: escolha **Por fechamento** ou **Escolher datas**. Em **Fechamento no dia** define o dia em que o mês fecha (Dia 1 = mês cheio). Com fechamento no dia D, o período vai do dia D+1 do mês anterior até o dia D do mês atual. As viagens entram no período pela data de carregamento. Em **Escolher datas**, informe **Data de início** e, se quiser, **Data de fim**; sem data de fim, o resumo vai até hoje.
 - **Resumo do período**: viagens, KM rodados, receita, custos, margem, sobra acumulada e despesas extras por categoria.
 - **Comparar períodos**: toque num período para ver as viagens; a variação compara com o período anterior.
-- Dá para filtrar por veículo (placa), **Editar viagem** (datas, placa, rota e valores; custos, sobra e margem são recalculados) e remover viagens.
-- **Imprimir relatório**: escolha um veículo, vários ou **Todos os veículos**, e o tipo de relatório: **Resumo** (totais, resumo por veículo e comparativo de períodos) ou **Detalhado** (cada viagem, a composição dos custos e as despesas extras). Abre a janela de impressão do navegador, onde também dá para salvar em PDF.
-- **WhatsApp** (ao lado de **Imprimir**): envia o resumo do período selecionado (e do veículo filtrado) para um número. Escolha o formato **Resumo** (totais e despesas extras) ou **Com as viagens** (lista cada viagem), confira a prévia e envie. O sistema lembra o último número usado. Para administradores com o WhatsApp da empresa conectado, o botão **Enviar** manda direto; para os demais, **Abrir no WhatsApp** abre a conversa com a mensagem pronta. **Copiar** copia o texto.
+- Dá para filtrar por veículo (placa) e por **Motorista**, **Editar viagem** (datas, placa, motorista, rota e valores; custos, sobra e margem são recalculados) e remover viagens.
+- **Gerar PDF**: escolha um veículo, vários ou **Todos os veículos**, e o tipo de relatório: **Resumo** (totais, resumo por veículo e comparativo de períodos) ou **Detalhado** (cada viagem, a composição dos custos e as despesas extras). Abre a janela de impressão do navegador: escolha **Salvar como PDF**. Com um motorista filtrado, o relatório mostra só as viagens dele.
+- **WhatsApp** (ao lado de **Gerar PDF**): envia o resumo do período selecionado (e do veículo filtrado) para um número. Escolha o formato **Resumo** (totais e despesas extras) ou **Com as viagens** (lista cada viagem), confira a prévia e envie. O sistema lembra o último número usado. Para administradores com o WhatsApp da empresa conectado, o botão **Enviar** manda direto; para os demais, **Abrir no WhatsApp** abre a conversa com a mensagem pronta. **Copiar** copia o texto.
+- Sub-abas **Resumo** e **Comprovantes**: em **Comprovantes**, cada custo da viagem tem **Anexar** para enviar o comprovante (PDF, PNG ou JPG, até 10 MB); clique no nome para abrir e na lixeira para remover. O seletor **Período** no topo troca o período.
+
+## Motoristas
+- **Cadastrar motorista**: nome completo (obrigatório), foto (PNG, JPG ou WEBP até 5 MB), CPF, RG, número, categoria e validade da CNH, telefone/WhatsApp, e-mail, endereço, cidade, UF, CEP, observações e **Motorista ativo**.
+- A lista mostra foto, CPF parcialmente escondido, CNH, contato e avisos de **CNH vencida** ou que vence em até 30 dias.
+- Motorista inativo não aparece na hora de escolher, mas as viagens dele continuam. Remover apaga o cadastro e a foto; as viagens ficam sem motorista.
+- Cada conta vê só os seus motoristas e viagens.
 
 # Aba "Contas" (só administradores)
 - Lista as contas com login, perfil (Administrador ou Cliente), situação da senha (provisória ou definida), limite de dispositivos, se está online e o último acesso.
 - **Nova conta**: informe nome completo/empresa, login (5 a 9 caracteres), **WhatsApp** e e-mail (opcionais). O sistema gera uma senha provisória. Com o WhatsApp da empresa conectado (aba Config) e o número preenchido, o login e a senha vão automaticamente para a pessoa ao criar a conta, com o status do envio (enviada às hh:mm, ou erro com **Reenviar**). Sem conexão, o botão abre o WhatsApp na conversa da pessoa com a mensagem pronta. Se o envio falhar, a conta continua criada.
 - **Dispositivos**: define quantos aparelhos podem ficar conectados ao mesmo tempo (1 a 999). Ao reduzir, os aparelhos excedentes são desconectados.
 - **Redefinir**: gera uma nova senha provisória (use quando a pessoa esquecer a senha). Com o WhatsApp da empresa conectado, a nova senha vai automaticamente para o telefone cadastrado na conta.
-- **Excluir**: remove a conta e o histórico de viagens dela; não pode ser desfeito. Para só bloquear o acesso, redefina a senha.
+- **Excluir**: remove a conta, as consultas, as viagens e os motoristas dela; não pode ser desfeito. Para só bloquear o acesso, redefina a senha.
 
 # Aba "Config" (só administradores)
 - Card **WhatsApp**: conecta o número da empresa que envia as mensagens automáticas: a cotação para o cliente, o login e a senha de contas novas ou redefinidas e o resumo do histórico.

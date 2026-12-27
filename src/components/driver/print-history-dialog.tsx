@@ -73,8 +73,10 @@ export const PrintHistoryDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Imprimir relatório</DialogTitle>
-          <DialogDescription>{periodLabel}</DialogDescription>
+          <DialogTitle>Gerar PDF do controle</DialogTitle>
+          <DialogDescription>
+            {periodLabel}. Na janela de impressão, escolha "Salvar como PDF" para baixar o arquivo.
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
@@ -178,7 +180,7 @@ export const PrintHistoryDialog = ({
           </Button>
           <Button type="button" onClick={() => onPrint(selected, mode)}>
             <Printer />
-            Imprimir
+            Gerar PDF
           </Button>
         </DialogFooter>
       </DialogContent>

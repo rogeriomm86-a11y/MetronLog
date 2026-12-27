@@ -9,6 +9,7 @@ export type TripRecord = {
   loadDate: string;
   unloadDate: string | null;
   vehiclePlate: string | null;
+  driverId: string | null;
   origin: string;
   destination: string;
   distanceKm: number;
@@ -23,6 +24,8 @@ export type TripRecord = {
   marginPct: number;
   axles: number;
   expenses: DriverExpense[];
+  /** Nome do motorista cadastrado (vem junto da viagem). */
+  driverName: string | null;
   createdAt: string;
 };
 
@@ -31,6 +34,7 @@ export type TripInput = {
   loadDate: string;
   unloadDate: string | null;
   vehiclePlate: string | null;
+  driverId: string | null;
   origin: string;
   destination: string;
   distanceKm: number;
@@ -68,6 +72,8 @@ type TripRow = {
   load_date: string;
   unload_date: string | null;
   vehicle_plate: string | null;
+  driver_id: string | null;
+  driver?: { full_name: string } | null;
   origin: string;
   destination: string;
   distance_km: number;
@@ -100,7 +106,7 @@ const allowedCategories = new Set<string>([
   "outros",
 ]);
 
-const toExpenses = (value: Json): DriverExpense[] => {
+export const toExpenses = (value: Json): DriverExpense[] => {
   if (!Array.isArray(value)) return [];
   const expenses: DriverExpense[] = [];
   for (const item of value) {
@@ -123,6 +129,8 @@ const toTrip = (row: TripRow): TripRecord => ({
   loadDate: row.load_date,
   unloadDate: row.unload_date,
   vehiclePlate: row.vehicle_plate,
+  driverId: row.driver_id ?? null,
+  driverName: row.driver?.full_name ?? null,
   origin: row.origin,
   destination: row.destination,
   distanceKm: Number(row.distance_km) || 0,
@@ -146,6 +154,7 @@ const toPayload = (input: TripInput) => {
     load_date: input.loadDate,
     unload_date: input.unloadDate || null,
     vehicle_plate: input.vehiclePlate ? input.vehiclePlate.toUpperCase() : null,
+    driver_id: input.driverId || null,
     origin: input.origin,
     destination: input.destination,
     distance_km: input.distanceKm,
@@ -163,6 +172,8 @@ const toPayload = (input: TripInput) => {
   };
 };
 
+const TRIP_SELECT = "*, driver:metronlog_fleet_drivers(full_name)";
+
 /** O histórico exige uma sessão ativa: as viagens pertencem ao usuário logado. */
 export const ensureSession = async (): Promise<void> => {
   const { data, error } = await supabase.auth.getSession();
@@ -174,7 +185,7 @@ export const listTrips = async (): Promise<TripRecord[]> => {
   await ensureSession();
   const { data, error } = await supabase
     .from("metronlog_driver_trips")
-    .select("*")
+    .select(TRIP_SELECT)
     .order("load_date", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(500);
@@ -188,7 +199,7 @@ export const createTrip = async (input: TripInput): Promise<TripRecord> => {
   const { data, error } = await supabase
     .from("metronlog_driver_trips")
     .insert(toPayload(input))
-    .select("*")
+    .select(TRIP_SELECT)
     .single();
 
   if (error) throw error;
@@ -201,7 +212,7 @@ export const updateTrip = async (id: string, input: TripInput): Promise<TripReco
     .from("metronlog_driver_trips")
     .update(toPayload(input))
     .eq("id", id)
-    .select("*")
+    .select(TRIP_SELECT)
     .single();
 
   if (error) throw error;

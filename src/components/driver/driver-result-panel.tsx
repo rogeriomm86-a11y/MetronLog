@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { BookmarkPlus, ClipboardCheck, MapPin, RotateCcw } from "lucide-react";
+import { BookmarkPlus, ClipboardCheck, Loader2, MapPin, RotateCcw, Truck } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -135,10 +135,14 @@ const EmptyDriverResult = () => (
 
 export const DriverResultPanel = ({
   check,
-  onSave,
+  onSaveQuery,
+  savingQuery,
+  onAddToFleet,
 }: {
   check: DriverCheck;
-  onSave: () => void;
+  onSaveQuery: () => void;
+  savingQuery: boolean;
+  onAddToFleet: () => void;
 }) => {
   const { result } = check;
 
@@ -300,10 +304,16 @@ export const DriverResultPanel = ({
       </Card>
 
       <div className="flex flex-col gap-2">
-        <Button type="button" className="w-full" onClick={onSave}>
-          <BookmarkPlus />
-          Salvar no histórico
-        </Button>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Button type="button" variant="outline" className="w-full" onClick={onSaveQuery} disabled={savingQuery}>
+            {savingQuery ? <Loader2 className="animate-spin" /> : <BookmarkPlus />}
+            Salvar consulta
+          </Button>
+          <Button type="button" className="w-full" onClick={onAddToFleet}>
+            <Truck />
+            Incluir no controle de frota
+          </Button>
+        </div>
         <Button type="button" variant="outline" className="w-full" onClick={check.reset}>
           <RotateCcw />
           Nova análise

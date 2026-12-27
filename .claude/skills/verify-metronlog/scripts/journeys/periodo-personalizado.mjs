@@ -1,4 +1,4 @@
-// Feature: custom period in "Fechamento e períodos" (Histórico). Read-only.
+// Feature: custom period in "Fechamento e períodos" (Controle de frota → Viagens realizadas). Read-only.
 // Expects the account to have trips loaded on 2026-12-01 and 2026-12-04 (rogerfrib does).
 import { journey, expect } from "../lib.mjs";
 
@@ -15,8 +15,7 @@ await journey(async ({ page, step, login, log }) => {
   await step("login", login);
 
   await step("historico", async () => {
-    await page.getByRole("tab", { name: "Vale a pena?" }).click();
-    await page.getByRole("tab", { name: /Histórico/ }).click();
+    await page.getByRole("tab", { name: /Controle de frota/ }).click();
     await expect(page.getByRole("radio", { name: "Por fechamento" })).toHaveAttribute("aria-checked", "true");
     log(`fechamento: ${await label().innerText()}`);
   });
@@ -54,7 +53,24 @@ await journey(async ({ page, step, login, log }) => {
     await page.getByRole("tab", { name: "Resumo" }).click();
   });
 
+  await step("seletor-comprovantes", async () => {
+    await page.getByRole("tab", { name: "Comprovantes" }).click();
+    const select = page.getByRole("combobox", { name: "Período" });
+    await expect(select).toContainText("Datas escolhidas");
+    await select.click();
+    await page.getByRole("option", { name: /^jan\/27/ }).click();
+    await expect(page.getByText(/26\/12\/2026 – 25\/01\/2027 · PDF, PNG ou JPG/)).toBeVisible();
+    await expect(page.getByText("Nenhuma viagem neste período para anexar comprovantes.")).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Por fechamento" })).toHaveAttribute("aria-checked", "true");
+    await select.click();
+    await page.getByRole("option", { name: /^dez\/26/ }).click();
+    await expect(page.getByText(/26\/11\/2026 – 25\/12\/2026 · PDF, PNG ou JPG/)).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Anexar comprovante de / }).first()).toBeVisible();
+    log(`seletor: ${await select.innerText()}`);
+  });
+
   await step("volta-fechamento", async () => {
+    await page.getByRole("tab", { name: "Resumo" }).click();
     await page.getByRole("radio", { name: "Por fechamento" }).click();
     await expect(page.getByText("Período atual", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("Datas escolhidas")).toHaveCount(0);

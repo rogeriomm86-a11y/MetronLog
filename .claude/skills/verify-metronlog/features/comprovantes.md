@@ -1,4 +1,4 @@
-# Comprovantes (Histórico → Comprovantes)
+# Comprovantes (Controle de frota → Viagens realizadas → Comprovantes)
 
 ## Sub-features
 - One row per cost of each trip in the selected period and plate: Diesel, Pedágio, Comissão, Desgaste, and each additional expense with a value above zero.
@@ -8,7 +8,7 @@
 - Removing a trip also deletes its files from Storage.
 
 ## How to get to it
-Log in → "Vale a pena?" → "Histórico" → "Comprovantes". The period selector lives in the "Resumo" tab.
+Log in → "Controle de frota" → "Viagens realizadas" → "Comprovantes". The tab has its own "Período" select (same periods as "Comparar períodos"; a custom range shows as a disabled "Datas escolhidas" item).
 
 ## Driving it with verify
 `verify run comprovantes`. Needs `.env.verify` and an account with at least one saved trip that has costs. It attaches `verify-comprovante.pdf` to the first cost, checks that the signed link returns a PDF, then removes it; a `finally` block removes it again if a later step failed.

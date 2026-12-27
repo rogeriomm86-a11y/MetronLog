@@ -71,6 +71,10 @@ export type TripHistory = {
   plates: string[];
   selectedPlate: string | null;
   selectPlate: (plate: string | null) => void;
+  /** Motoristas que aparecem nas viagens ("" = viagens sem motorista). */
+  driverOptions: { id: string; name: string }[];
+  selectedDriver: string | null;
+  selectDriver: (driverId: string | null) => void;
   totals: HistoryTotals;
 };
 
@@ -99,6 +103,7 @@ export const useTripHistory = (): TripHistory => {
   const [selectedPeriodKey, setSelectedPeriodKey] = useState("");
   const [selectedPlate, setSelectedPlate] = useState<string | null>(null);
   const [customRange, setCustomRange] = useState<CustomRange | null>(null);
+  const [selectedDriver, setSelectedDriver] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -159,6 +164,7 @@ export const useTripHistory = (): TripHistory => {
           loadDate: todayIsoDate(),
           unloadDate: null,
           vehiclePlate: original.vehiclePlate,
+          driverId: original.driverId,
           origin: original.origin,
           destination: original.destination,
           distanceKm: original.distanceKm,
@@ -201,12 +207,28 @@ export const useTripHistory = (): TripHistory => {
     if (selectedPlate !== null && !plates.includes(selectedPlate)) setSelectedPlate(null);
   }, [plates, selectedPlate]);
 
+  const driverOptions = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const trip of trips) names.set(trip.driverId ?? "", trip.driverName ?? "Sem motorista");
+    return [...names.entries()]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => (a.id === "" ? 1 : b.id === "" ? -1 : a.name.localeCompare(b.name, "pt-BR")));
+  }, [trips]);
+
+  useEffect(() => {
+    if (selectedDriver !== null && !driverOptions.some((option) => option.id === selectedDriver)) {
+      setSelectedDriver(null);
+    }
+  }, [driverOptions, selectedDriver]);
+
   const visibleTrips = useMemo(
     () =>
-      selectedPlate === null
-        ? trips
-        : trips.filter((trip) => (trip.vehiclePlate ?? "").toUpperCase() === selectedPlate),
-    [trips, selectedPlate],
+      trips.filter(
+        (trip) =>
+          (selectedPlate === null || (trip.vehiclePlate ?? "").toUpperCase() === selectedPlate) &&
+          (selectedDriver === null || (trip.driverId ?? "") === selectedDriver),
+      ),
+    [trips, selectedPlate, selectedDriver],
   );
 
   const { periods, currentPeriod } = useMemo(
@@ -246,14 +268,20 @@ export const useTripHistory = (): TripHistory => {
     [customRange, visibleTrips, selectedPeriod, closingDay],
   );
 
+  /* Para a impressão: aplica o motorista, mas não a placa (a impressão escolhe as placas). */
+  const driverTrips = useMemo(
+    () => (selectedDriver === null ? trips : trips.filter((trip) => (trip.driverId ?? "") === selectedDriver)),
+    [trips, selectedDriver],
+  );
+
   const periodTrips = useMemo(
     () =>
       customRange
-        ? tripsInRange(trips, customRange.start, customRange.end)
+        ? tripsInRange(driverTrips, customRange.start, customRange.end)
         : selectedPeriod
-          ? tripsForPeriod(trips, selectedPeriod.period, closingDay)
+          ? tripsForPeriod(driverTrips, selectedPeriod.period, closingDay)
           : [],
-    [customRange, trips, selectedPeriod, closingDay],
+    [customRange, driverTrips, selectedPeriod, closingDay],
   );
 
   /* Escolher um período de fechamento (na comparação) sai do período personalizado. */
@@ -266,6 +294,11 @@ export const useTripHistory = (): TripHistory => {
 
   const selectPlate = useCallback((plate: string | null) => {
     setSelectedPlate(plate);
+    setSelectedPeriodKey("");
+  }, []);
+
+  const selectDriver = useCallback((driverId: string | null) => {
+    setSelectedDriver(driverId);
     setSelectedPeriodKey("");
   }, []);
 
@@ -293,6 +326,9 @@ export const useTripHistory = (): TripHistory => {
     plates,
     selectedPlate,
     selectPlate,
+    driverOptions,
+    selectedDriver,
+    selectDriver,
     totals,
   };
 };

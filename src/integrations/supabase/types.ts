@@ -3422,6 +3422,7 @@ export type Database = {
           created_at: string
           depreciation_cost: number
           destination: string
+          driver_id: string | null
           diesel_cost: number
           distance_km: number
           expenses: Json
@@ -3444,6 +3445,7 @@ export type Database = {
           created_at?: string
           depreciation_cost?: number
           destination: string
+          driver_id?: string | null
           diesel_cost?: number
           distance_km?: number
           expenses?: Json
@@ -3466,6 +3468,7 @@ export type Database = {
           created_at?: string
           depreciation_cost?: number
           destination?: string
+          driver_id?: string | null
           diesel_cost?: number
           distance_km?: number
           expenses?: Json
@@ -3480,6 +3483,143 @@ export type Database = {
           unload_date?: string | null
           user_id?: string
           vehicle_plate?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "metronlog_driver_trips_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
+            referencedRelation: "metronlog_fleet_drivers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      metronlog_fleet_drivers: {
+        Row: {
+          active: boolean
+          address: string | null
+          city: string | null
+          cnh_category: string | null
+          cnh_expires_at: string | null
+          cnh_number: string | null
+          cpf: string | null
+          created_at: string
+          email: string | null
+          full_name: string
+          id: string
+          notes: string | null
+          phone: string | null
+          photo_path: string | null
+          rg: string | null
+          state: string | null
+          updated_at: string
+          user_id: string
+          zip_code: string | null
+        }
+        Insert: {
+          active?: boolean
+          address?: string | null
+          city?: string | null
+          cnh_category?: string | null
+          cnh_expires_at?: string | null
+          cnh_number?: string | null
+          cpf?: string | null
+          created_at?: string
+          email?: string | null
+          full_name: string
+          id?: string
+          notes?: string | null
+          phone?: string | null
+          photo_path?: string | null
+          rg?: string | null
+          state?: string | null
+          updated_at?: string
+          user_id?: string
+          zip_code?: string | null
+        }
+        Update: {
+          active?: boolean
+          address?: string | null
+          city?: string | null
+          cnh_category?: string | null
+          cnh_expires_at?: string | null
+          cnh_number?: string | null
+          cpf?: string | null
+          created_at?: string
+          email?: string | null
+          full_name?: string
+          id?: string
+          notes?: string | null
+          phone?: string | null
+          photo_path?: string | null
+          rg?: string | null
+          state?: string | null
+          updated_at?: string
+          user_id?: string
+          zip_code?: string | null
+        }
+        Relationships: []
+      }
+      metronlog_route_queries: {
+        Row: {
+          additional_cost: number
+          axles: number
+          commission_cost: number
+          created_at: string
+          depreciation_cost: number
+          destination: string
+          diesel_cost: number
+          distance_km: number
+          expenses: Json
+          freight_value: number
+          id: string
+          margin_pct: number
+          net_profit: number
+          note: string | null
+          origin: string
+          toll_cost: number
+          total_cost: number
+          user_id: string
+        }
+        Insert: {
+          additional_cost?: number
+          axles?: number
+          commission_cost?: number
+          created_at?: string
+          depreciation_cost?: number
+          destination: string
+          diesel_cost?: number
+          distance_km?: number
+          expenses?: Json
+          freight_value?: number
+          id?: string
+          margin_pct?: number
+          net_profit?: number
+          note?: string | null
+          origin: string
+          toll_cost?: number
+          total_cost?: number
+          user_id?: string
+        }
+        Update: {
+          additional_cost?: number
+          axles?: number
+          commission_cost?: number
+          created_at?: string
+          depreciation_cost?: number
+          destination?: string
+          diesel_cost?: number
+          distance_km?: number
+          expenses?: Json
+          freight_value?: number
+          id?: string
+          margin_pct?: number
+          net_profit?: number
+          note?: string | null
+          origin?: string
+          toll_cost?: number
+          total_cost?: number
+          user_id?: string
         }
         Relationships: []
       }

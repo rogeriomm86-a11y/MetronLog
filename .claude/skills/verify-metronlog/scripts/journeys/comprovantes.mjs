@@ -1,4 +1,4 @@
-// Feature: comprovantes (Histórico → Comprovantes). Writes to the real Supabase: attaches one small
+// Feature: comprovantes (Controle de frota → Viagens realizadas → Comprovantes). Writes to the real Supabase: attaches one small
 // test PDF to the first cost of the first trip, then always removes it. Never touches trips or costs.
 import { journey, expect } from "../lib.mjs";
 
@@ -23,8 +23,7 @@ await journey(async ({ page, step, login, log }) => {
 
   try {
     await step("aba-comprovantes", async () => {
-      await page.getByRole("tab", { name: "Vale a pena?" }).click();
-      await page.getByRole("tab", { name: /Histórico/ }).click();
+      await page.getByRole("tab", { name: /Controle de frota/ }).click();
       await page.getByRole("tab", { name: "Comprovantes" }).click();
       await expect(page.getByText("Comprovantes dos custos")).toBeVisible();
       await expect(page.getByText("Não foi possível carregar os comprovantes")).toHaveCount(0);

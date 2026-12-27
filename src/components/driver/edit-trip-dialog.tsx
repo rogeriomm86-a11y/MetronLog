@@ -15,17 +15,42 @@ import { Label } from "@/components/ui/label";
 import { NumberField } from "@/components/shared/number-field";
 import { cn } from "@/lib/utils";
 import { formatBRL } from "@/lib/freight/format";
-import { isValidPlate, normalizePlate, plateHint } from "@/lib/history/plate";
+import { DriverSelect } from "@/components/fleet/driver-select";
+import type { FleetDriver } from "@/lib/fleet/drivers";
+import { todayIsoDate } from "@/lib/history/periods";
+import { isValidPlate, normalizePlate, plateHint, readLastPlate } from "@/lib/history/plate";
 import { computeTripTotals, type TripInput, type TripRecord } from "@/lib/history/trips";
 
 type EditTripDialogProps = {
-  trip: TripRecord | null;
+  /** "new" abre o formulário vazio para incluir uma viagem realizada. */
+  trip: TripRecord | "new" | null;
+  drivers: FleetDriver[];
   saving: boolean;
   onOpenChange: (open: boolean) => void;
-  onSave: (id: string, input: TripInput) => Promise<void>;
+  /** id null = viagem nova. */
+  onSave: (id: string | null, input: TripInput) => Promise<void>;
 };
 
-export const EditTripDialog = ({ trip, saving, onOpenChange, onSave }: EditTripDialogProps) => {
+const blankTrip = (): TripInput => ({
+  loadDate: todayIsoDate(),
+  unloadDate: null,
+  vehiclePlate: readLastPlate() || null,
+  driverId: null,
+  origin: "",
+  destination: "",
+  distanceKm: 0,
+  freightValue: 0,
+  dieselCost: 0,
+  tollCost: 0,
+  depreciationCost: 0,
+  commissionCost: 0,
+  additionalCost: 0,
+  axles: 6,
+  expenses: [],
+});
+
+export const EditTripDialog = ({ trip, drivers, saving, onOpenChange, onSave }: EditTripDialogProps) => {
+  const isNew = trip === "new";
   const [form, setForm] = useState<TripInput | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,10 +59,16 @@ export const EditTripDialog = ({ trip, saving, onOpenChange, onSave }: EditTripD
       setForm(null);
       return;
     }
+    if (trip === "new") {
+      setForm(blankTrip());
+      setError(null);
+      return;
+    }
     setForm({
       loadDate: trip.loadDate,
       unloadDate: trip.unloadDate,
       vehiclePlate: trip.vehiclePlate,
+      driverId: trip.driverId,
       origin: trip.origin,
       destination: trip.destination,
       distanceKm: trip.distanceKm,
@@ -80,11 +111,11 @@ export const EditTripDialog = ({ trip, saving, onOpenChange, onSave }: EditTripD
     }
     setError(null);
     try {
-      await onSave(trip.id, form);
+      await onSave(isNew ? null : trip.id, form);
       onOpenChange(false);
     } catch (saveError) {
       console.error(saveError);
-      setError("Não foi possível salvar as alterações.");
+      setError(isNew ? "Não foi possível incluir a viagem." : "Não foi possível salvar as alterações.");
     }
   };
 
@@ -92,9 +123,11 @@ export const EditTripDialog = ({ trip, saving, onOpenChange, onSave }: EditTripD
     <Dialog open={Boolean(trip)} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[88vh] max-w-xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Editar viagem</DialogTitle>
+          <DialogTitle>{isNew ? "Incluir viagem realizada" : "Editar viagem"}</DialogTitle>
           <DialogDescription>
-            Ajuste datas, rota e valores. Custos, sobra e margem são recalculados.
+            {isNew
+              ? "Informe datas, rota, frete recebido e gastos. Custos, sobra e margem são calculados."
+              : "Ajuste datas, rota e valores. Custos, sobra e margem são recalculados."}
           </DialogDescription>
         </DialogHeader>
 
@@ -134,6 +167,7 @@ export const EditTripDialog = ({ trip, saving, onOpenChange, onSave }: EditTripD
               </div>
             </div>
 
+            <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="edit-plate" className="mb-1.5">
                 Placa do veículo
@@ -150,6 +184,13 @@ export const EditTripDialog = ({ trip, saving, onOpenChange, onSave }: EditTripD
                 onChange={(event) => patch({ vehiclePlate: normalizePlate(event.target.value) || null })}
               />
               <p className="mt-1.5 text-[11.5px] leading-snug text-muted-foreground">{plateHint}</p>
+            </div>
+            <DriverSelect
+              id="edit-driver"
+              drivers={drivers}
+              value={form.driverId}
+              onChange={(driverId) => patch({ driverId })}
+            />
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -264,7 +305,7 @@ export const EditTripDialog = ({ trip, saving, onOpenChange, onSave }: EditTripD
           </Button>
           <Button type="button" onClick={handleSave} disabled={saving}>
             {saving ? <Loader2 className="animate-spin" /> : <Save />}
-            Salvar alterações
+            {isNew ? "Incluir viagem" : "Salvar alterações"}
           </Button>
         </DialogFooter>
       </DialogContent>

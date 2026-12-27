@@ -21,12 +21,14 @@ import { formatBRL, formatKm, formatPercent } from "@/lib/freight/format";
 import { plateLabel } from "@/lib/history/plate";
 import { formatTripDate, tripCountLabel } from "@/lib/history/periods";
 import { cn } from "@/lib/utils";
+import type { FleetDriver } from "@/lib/fleet/drivers";
 import type { TripInput, TripRecord } from "@/lib/history/trips";
 
 type HistoryTripListProps = {
   trips: TripRecord[];
   periodLabel: string;
   saving: boolean;
+  drivers: FleetDriver[];
   onUpdate: (id: string, trip: TripInput) => Promise<void>;
   onDuplicate: (id: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
@@ -36,6 +38,7 @@ export const HistoryTripList = ({
   trips,
   periodLabel,
   saving,
+  drivers,
   onUpdate,
   onDuplicate,
   onDelete,
@@ -52,7 +55,8 @@ export const HistoryTripList = ({
       });
   };
 
-  const handleUpdate = async (id: string, input: TripInput) => {
+  const handleUpdate = async (id: string | null, input: TripInput) => {
+    if (!id) return;
     await onUpdate(id, input);
     toast.success("Viagem atualizada");
   };
@@ -104,6 +108,11 @@ export const HistoryTripList = ({
                         {trip.origin} → {trip.destination}
                       </span>
                     </p>
+                    {trip.driverName ? (
+                      <p className="mt-0.5 truncate text-[11.5px] leading-snug text-foreground/80">
+                        Motorista: {trip.driverName}
+                      </p>
+                    ) : null}
                     <p className="mt-0.5 truncate text-[11.5px] leading-snug text-muted-foreground">
                       Carreg. {formatTripDate(trip.loadDate)}
                       {trip.unloadDate ? ` · Descarga ${formatTripDate(trip.unloadDate)}` : ""}
@@ -189,6 +198,7 @@ export const HistoryTripList = ({
 
       <EditTripDialog
         trip={editing}
+        drivers={drivers}
         saving={saving}
         onOpenChange={(open) => {
           if (!open) setEditing(null);

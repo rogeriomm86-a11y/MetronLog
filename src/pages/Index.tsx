@@ -8,6 +8,7 @@ import { ParametersCard } from "@/components/quote/parameters-card";
 import { ResultsPanel } from "@/components/quote/results-panel";
 import { MobileSummaryBar } from "@/components/quote/mobile-summary-bar";
 import { DriverPanel } from "@/components/driver/driver-panel";
+import { FleetPanel } from "@/components/fleet/fleet-panel";
 import { AdminPanel } from "@/components/admin/admin-panel";
 import { SettingsPanel } from "@/components/settings/settings-panel";
 import { AssistantWidget } from "@/components/assistant/assistant-widget";
@@ -27,6 +28,11 @@ const PAGE_COPY: Record<PageMode, { title: string; description: string }> = {
     title: "O frete vale a pena?",
     description:
       "Painel do motorista: coloque a rota, o frete que está recebendo e os custos da viagem para ver quanto sobra de verdade.",
+  },
+  frota: {
+    title: "Controle de frota",
+    description:
+      "Viagens realizadas com receitas e gastos, comprovantes, PDF por período, filtros por veículo e motorista, e o cadastro dos motoristas.",
   },
   contas: {
     title: "Contas de acesso",
@@ -82,6 +88,10 @@ const Index = () => {
 
           <TabsContent value="motorista" className="mt-0">
             <DriverPanel />
+          </TabsContent>
+
+          <TabsContent value="frota" className="mt-0">
+            <FleetPanel />
           </TabsContent>
 
           {isAdmin ? (

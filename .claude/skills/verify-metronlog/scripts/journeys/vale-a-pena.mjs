@@ -1,4 +1,4 @@
-// Feature: vale-a-pena. Read-only: does not press "Salvar no histórico" (writes to the real Supabase).
+// Feature: vale-a-pena. Read-only: does not press "Salvar consulta" or "Incluir no controle de frota" (both write to the real Supabase).
 import { journey, expect } from "../lib.mjs";
 
 const pickCity = async (scope, page, label, query, optionName) => {
@@ -17,12 +17,16 @@ await journey(async ({ page, step, login, log }) => {
     await pickCity(panel, page, "Cidade de destino", "Santos SP", "Santos");
     await page.getByLabel("Valor do frete que está recebendo").fill("18000");
     const result = page.locator("#resultado-motorista");
-    await expect(result.getByText("Sobra para o caminhão")).toBeVisible({ timeout: 30_000 });
+    await expect(result.getByText("Sobra para o caminhão").first()).toBeVisible({ timeout: 30_000 });
     log(`resultado: ${(await result.innerText()).split("\n").slice(0, 6).join(" | ")}`);
   });
 
   await step("historico", async () => {
+    const result = page.locator("#resultado-motorista");
+    await expect(result.getByRole("button", { name: "Salvar consulta" })).toBeVisible();
+    await expect(result.getByRole("button", { name: "Incluir no controle de frota" })).toBeVisible();
     await page.getByRole("tab", { name: /Histórico/ }).click();
-    await expect(page.getByText(/Período selecionado|Salvar no histórico|fechamento/i).first()).toBeVisible();
+    await expect(page.getByText("Histórico de consultas")).toBeVisible();
+    await expect(page.getByText("Não foi possível carregar o histórico de consultas")).toHaveCount(0);
   });
 });

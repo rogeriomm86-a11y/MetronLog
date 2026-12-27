@@ -1,0 +1,133 @@
+-- Controle de frota: cadastro de motoristas, motorista em cada viagem realizada,
+-- histórico de consultas de rota do "Vale a pena?" e fotos dos motoristas.
+
+create table if not exists public.metronlog_fleet_drivers (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  full_name text not null check (length(trim(full_name)) between 2 and 120),
+  cpf text check (cpf is null or cpf ~ '^[0-9]{11}$'),
+  rg text check (rg is null or length(rg) <= 20),
+  cnh_number text check (cnh_number is null or cnh_number ~ '^[0-9]{11}$'),
+  cnh_category text check (cnh_category is null or cnh_category in ('A', 'B', 'C', 'D', 'E', 'AB', 'AC', 'AD', 'AE')),
+  cnh_expires_at date,
+  phone text check (phone is null or phone ~ '^[0-9]{10,13}$'),
+  email text check (email is null or length(email) <= 160),
+  address text check (address is null or length(address) <= 240),
+  city text check (city is null or length(city) <= 120),
+  state text check (state is null or state ~ '^[A-Z]{2}$'),
+  zip_code text check (zip_code is null or zip_code ~ '^[0-9]{8}$'),
+  notes text check (notes is null or length(notes) <= 1000),
+  photo_path text,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists metronlog_fleet_drivers_user_idx
+  on public.metronlog_fleet_drivers (user_id, full_name);
+
+alter table public.metronlog_fleet_drivers enable row level security;
+
+create policy "metronlog_fleet_drivers_select_own"
+  on public.metronlog_fleet_drivers for select to authenticated
+  using (auth.uid() = user_id);
+
+create policy "metronlog_fleet_drivers_insert_own"
+  on public.metronlog_fleet_drivers for insert to authenticated
+  with check (auth.uid() = user_id);
+
+create policy "metronlog_fleet_drivers_update_own"
+  on public.metronlog_fleet_drivers for update to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+create policy "metronlog_fleet_drivers_delete_own"
+  on public.metronlog_fleet_drivers for delete to authenticated
+  using (auth.uid() = user_id);
+
+-- Motorista da viagem realizada (opcional). Apagar o motorista mantém a viagem.
+alter table public.metronlog_driver_trips
+  add column if not exists driver_id uuid references public.metronlog_fleet_drivers (id) on delete set null;
+
+create index if not exists metronlog_driver_trips_user_driver_idx
+  on public.metronlog_driver_trips (user_id, driver_id);
+
+-- Só aceita motorista da própria conta na viagem.
+create or replace function public.metronlog_check_trip_driver()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  if new.driver_id is not null and not exists (
+    select 1 from public.metronlog_fleet_drivers d
+     where d.id = new.driver_id and d.user_id = new.user_id
+  ) then
+    raise exception 'Motorista inválido para esta conta.';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists metronlog_driver_trips_check_driver on public.metronlog_driver_trips;
+create trigger metronlog_driver_trips_check_driver
+  before insert or update of driver_id on public.metronlog_driver_trips
+  for each row execute function public.metronlog_check_trip_driver();
+
+-- Histórico de consultas de rota salvas no "Vale a pena?".
+create table if not exists public.metronlog_route_queries (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  origin text not null,
+  destination text not null,
+  distance_km numeric(10,2) not null default 0,
+  freight_value numeric(12,2) not null default 0,
+  diesel_cost numeric(12,2) not null default 0,
+  toll_cost numeric(12,2) not null default 0,
+  depreciation_cost numeric(12,2) not null default 0,
+  commission_cost numeric(12,2) not null default 0,
+  additional_cost numeric(12,2) not null default 0,
+  total_cost numeric(12,2) not null default 0,
+  net_profit numeric(12,2) not null default 0,
+  margin_pct numeric(8,2) not null default 0,
+  axles integer not null default 6,
+  expenses jsonb not null default '[]'::jsonb,
+  note text check (note is null or length(note) <= 200),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists metronlog_route_queries_user_idx
+  on public.metronlog_route_queries (user_id, created_at desc);
+
+alter table public.metronlog_route_queries enable row level security;
+
+create policy "metronlog_route_queries_select_own"
+  on public.metronlog_route_queries for select to authenticated
+  using (auth.uid() = user_id);
+
+create policy "metronlog_route_queries_insert_own"
+  on public.metronlog_route_queries for insert to authenticated
+  with check (auth.uid() = user_id);
+
+create policy "metronlog_route_queries_delete_own"
+  on public.metronlog_route_queries for delete to authenticated
+  using (auth.uid() = user_id);
+
+-- Fotos dos motoristas: bucket privado, pasta = id do usuário.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('metronlog-driver-photos', 'metronlog-driver-photos', false, 5242880,
+        array['image/png', 'image/jpeg', 'image/webp'])
+on conflict (id) do nothing;
+
+create policy "metronlog_driver_photos_select_own"
+  on storage.objects for select to authenticated
+  using (bucket_id = 'metronlog-driver-photos' and (storage.foldername(name))[1] = auth.uid()::text);
+
+create policy "metronlog_driver_photos_insert_own"
+  on storage.objects for insert to authenticated
+  with check (bucket_id = 'metronlog-driver-photos' and (storage.foldername(name))[1] = auth.uid()::text);
+
+create policy "metronlog_driver_photos_delete_own"
+  on storage.objects for delete to authenticated
+  using (bucket_id = 'metronlog-driver-photos' and (storage.foldername(name))[1] = auth.uid()::text);

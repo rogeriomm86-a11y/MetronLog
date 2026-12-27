@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CalendarRange, Gauge } from "lucide-react";
+import { Gauge, History } from "lucide-react";
 import { toast } from "sonner";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -8,46 +8,99 @@ import { DriverCostsCard } from "@/components/driver/driver-costs-card";
 import { DriverResultPanel } from "@/components/driver/driver-result-panel";
 import { DriverRouteCard } from "@/components/driver/driver-route-card";
 import { DriverSummaryBar } from "@/components/driver/driver-summary-bar";
+import { RouteQueryHistory } from "@/components/driver/route-query-history";
 import { SaveTripDialog, type TripDates } from "@/components/driver/save-trip-dialog";
-import { TripHistoryView } from "@/components/driver/trip-history-view";
 import { useDriverCheck } from "@/hooks/use-driver-check";
-import { useTripHistory } from "@/hooks/use-trip-history";
+import { useFleetDrivers } from "@/hooks/use-fleet-drivers";
+import { useRouteQueries } from "@/hooks/use-route-queries";
 import { todayIsoDate } from "@/lib/history/periods";
+import type { RouteQuery, RouteQueryInput } from "@/lib/history/route-queries";
+import { createTrip } from "@/lib/history/trips";
 
 type DriverView = "viagem" | "historico";
 
+/** De onde vem a viagem que vai para o controle de frota: a análise aberta ou uma consulta salva. */
+type FleetSource = { kind: "analise" } | { kind: "consulta"; query: RouteQuery };
+
 export const DriverPanel = () => {
   const check = useDriverCheck();
-  const history = useTripHistory();
+  const queries = useRouteQueries();
+  const fleet = useFleetDrivers();
   const [view, setView] = useState<DriverView>("viagem");
-  const [saveOpen, setSaveOpen] = useState(false);
+  const [source, setSource] = useState<FleetSource | null>(null);
+  const [savingTrip, setSavingTrip] = useState(false);
 
   const { result } = check;
 
-  const handleSave = async (dates: TripDates) => {
-    await history.saveTrip({
-      loadDate: dates.loadDate,
-      unloadDate: dates.unloadDate,
-      vehiclePlate: dates.plate,
-      origin: check.origin?.label ?? "Origem não informada",
-      destination: check.destination?.label ?? "Destino não informado",
-      distanceKm: result.totalKm,
-      freightValue: result.freight,
-      dieselCost: result.dieselCost,
-      tollCost: result.tollCost,
-      depreciationCost: result.depreciationCost,
-      commissionCost: result.commissionCost,
-      additionalCost: result.additionalCost,
-      axles: check.axles,
-      expenses: check.expenses,
-    });
-    toast.success("Viagem salva no histórico");
+  const currentAnalysis = (): RouteQueryInput => ({
+    origin: check.origin?.label ?? "Origem não informada",
+    destination: check.destination?.label ?? "Destino não informado",
+    distanceKm: result.totalKm,
+    freightValue: result.freight,
+    dieselCost: result.dieselCost,
+    tollCost: result.tollCost,
+    depreciationCost: result.depreciationCost,
+    commissionCost: result.commissionCost,
+    additionalCost: result.additionalCost,
+    axles: check.axles,
+    expenses: check.expenses,
+    note: null,
+  });
+
+  const handleSaveQuery = () => {
+    queries
+      .save(currentAnalysis())
+      .then(() => toast.success("Consulta salva no histórico"))
+      .catch((error: unknown) => {
+        console.error(error);
+        toast.error("Não foi possível salvar a consulta");
+      });
   };
 
-  const routeLabel =
-    check.origin && check.destination
-      ? `${check.origin.label} → ${check.destination.label}`
-      : "Rota não definida";
+  const sourceData: RouteQueryInput | null =
+    source?.kind === "consulta" ? source.query : source?.kind === "analise" ? currentAnalysis() : null;
+
+  const handleAddToFleet = async (dates: TripDates) => {
+    if (!sourceData) return;
+    setSavingTrip(true);
+    try {
+      await createTrip({
+        loadDate: dates.loadDate,
+        unloadDate: dates.unloadDate,
+        vehiclePlate: dates.plate,
+        driverId: dates.driverId,
+        origin: sourceData.origin,
+        destination: sourceData.destination,
+        distanceKm: sourceData.distanceKm,
+        freightValue: sourceData.freightValue,
+        dieselCost: sourceData.dieselCost,
+        tollCost: sourceData.tollCost,
+        depreciationCost: sourceData.depreciationCost,
+        commissionCost: sourceData.commissionCost,
+        additionalCost: sourceData.additionalCost,
+        axles: sourceData.axles,
+        expenses: sourceData.expenses,
+      });
+      toast.success("Viagem incluída no Controle de frota");
+    } finally {
+      setSavingTrip(false);
+    }
+  };
+
+  const summary = sourceData
+    ? {
+        route: `${sourceData.origin} → ${sourceData.destination}`,
+        km: sourceData.distanceKm,
+        freight: sourceData.freightValue,
+        profit:
+          sourceData.freightValue -
+          (sourceData.dieselCost +
+            sourceData.tollCost +
+            sourceData.depreciationCost +
+            sourceData.commissionCost +
+            sourceData.additionalCost),
+      }
+    : { route: "", km: 0, freight: 0, profit: 0 };
 
   return (
     <div>
@@ -58,11 +111,11 @@ export const DriverPanel = () => {
             Analisar viagem
           </TabsTrigger>
           <TabsTrigger value="historico" className="h-7 flex-none px-3 text-[12.5px]">
-            <CalendarRange className="h-3.5 w-3.5" />
+            <History className="h-3.5 w-3.5" />
             Histórico
-            {history.totals.trips > 0 ? (
+            {queries.queries.length > 0 ? (
               <span className="rounded-full bg-primary-soft px-1.5 py-0.5 text-[10.5px] font-semibold leading-none text-primary-soft-foreground">
-                {history.totals.trips}
+                {queries.queries.length}
               </span>
             ) : null}
           </TabsTrigger>
@@ -78,7 +131,12 @@ export const DriverPanel = () => {
 
             <div className="lg:col-span-5" id="resultado-motorista">
               <div className="lg:sticky lg:top-6">
-                <DriverResultPanel check={check} onSave={() => setSaveOpen(true)} />
+                <DriverResultPanel
+                  check={check}
+                  onSaveQuery={handleSaveQuery}
+                  savingQuery={queries.saving}
+                  onAddToFleet={() => setSource({ kind: "analise" })}
+                />
               </div>
             </div>
           </div>
@@ -87,22 +145,20 @@ export const DriverPanel = () => {
         </TabsContent>
 
         <TabsContent value="historico" className="mt-4">
-          <TripHistoryView history={history} />
+          <RouteQueryHistory history={queries} onAddToFleet={(query) => setSource({ kind: "consulta", query })} />
         </TabsContent>
       </Tabs>
 
       <SaveTripDialog
-        open={saveOpen}
-        onOpenChange={setSaveOpen}
-        defaultDate={todayIsoDate()}
-        saving={history.saving}
-        summary={{
-          route: routeLabel,
-          km: result.totalKm,
-          freight: result.freight,
-          profit: result.netProfit,
+        open={source !== null}
+        onOpenChange={(open) => {
+          if (!open) setSource(null);
         }}
-        onSave={handleSave}
+        defaultDate={todayIsoDate()}
+        saving={savingTrip}
+        summary={summary}
+        drivers={fleet.drivers}
+        onSave={handleAddToFleet}
       />
     </div>
   );

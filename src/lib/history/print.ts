@@ -24,6 +24,8 @@ export type PrintPayload = {
   /** Placas selecionadas; vazio significa todos os veículos. */
   plates: string[];
   allTime: TotalsLike;
+  /** Motorista filtrado, se houver ("Sem motorista" para as viagens sem). */
+  driverLabel?: string | null;
 };
 
 type RecordsSummary = {
@@ -143,7 +145,7 @@ const tripsTable = (trips: TripRecord[]): string => {
       (trip) => `<tr>
         <td>${escapeHtml(formatTripDate(trip.loadDate))}</td>
         <td>${trip.unloadDate ? escapeHtml(formatTripDate(trip.unloadDate)) : '<span class="muted">-</span>'}</td>
-        <td>${escapeHtml(trip.origin)} &rarr; ${escapeHtml(trip.destination)}</td>
+        <td>${escapeHtml(trip.origin)} &rarr; ${escapeHtml(trip.destination)}${trip.driverName ? `<br /><span class="muted">Motorista: ${escapeHtml(trip.driverName)}</span>` : ""}</td>
         <td class="num">${escapeHtml(formatKm(trip.distanceKm))}</td>
         <td class="num">${escapeHtml(formatBRL(trip.freightValue))}</td>
         <td class="num">${escapeHtml(formatBRL(trip.totalCost))}</td>
@@ -352,7 +354,7 @@ const comparisonTable = (periods: PeriodSummary[]): string => {
 };
 
 export const buildHistoryPrintHtml = (payload: PrintPayload): string => {
-  const { mode, periods, trips, plates, allTime, closingDay, periodLabel } = payload;
+  const { mode, periods, trips, plates, allTime, closingDay, periodLabel, driverLabel } = payload;
   const detailed = mode === "detalhado";
   const issuedAt = new Date().toLocaleString("pt-BR");
 
@@ -402,7 +404,7 @@ export const buildHistoryPrintHtml = (payload: PrintPayload): string => {
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8" />
-  <title>MetronLog - Relat&oacute;rio de viagens</title>
+  <title>MetronLog - Controle de frota</title>
   <style>${PRINT_CSS}</style>
 </head>
 <body>
@@ -411,12 +413,13 @@ export const buildHistoryPrintHtml = (payload: PrintPayload): string => {
       ${MARK_SVG}
       <div>
         <div class="brand">Metron<em>Log</em></div>
-        <div class="doc-title">Relat&oacute;rio de viagens - ${detailed ? "detalhado" : "resumo"}</div>
+        <div class="doc-title">Controle de frota - ${detailed ? "detalhado" : "resumo"}</div>
       </div>
     </div>
     <div class="meta">
       Per&iacute;odo: <strong>${escapeHtml(periodLabel)}</strong><br />
       Ve&iacute;culos: <strong>${escapeHtml(scopeLabel)}</strong><br />
+      ${driverLabel ? `Motorista: <strong>${escapeHtml(driverLabel)}</strong><br />` : ""}
       Fechamento no dia ${closingDay} &middot; emitido em ${escapeHtml(issuedAt)}
     </div>
   </header>

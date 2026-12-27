@@ -12,6 +12,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DriverSelect } from "@/components/fleet/driver-select";
+import type { FleetDriver } from "@/lib/fleet/drivers";
 import { cn } from "@/lib/utils";
 import { formatBRL, formatKm } from "@/lib/freight/format";
 import {
@@ -26,6 +28,7 @@ export type TripDates = {
   loadDate: string;
   unloadDate: string | null;
   plate: string;
+  driverId: string | null;
 };
 
 type SaveTripDialogProps = {
@@ -34,6 +37,7 @@ type SaveTripDialogProps = {
   defaultDate: string;
   saving: boolean;
   summary: { route: string; km: number; freight: number; profit: number };
+  drivers: FleetDriver[];
   onSave: (data: TripDates) => Promise<void>;
 };
 
@@ -43,8 +47,10 @@ export const SaveTripDialog = ({
   defaultDate,
   saving,
   summary,
+  drivers,
   onSave,
 }: SaveTripDialogProps) => {
+  const [driverId, setDriverId] = useState<string | null>(null);
   const [loadDate, setLoadDate] = useState(defaultDate);
   const [unloadDate, setUnloadDate] = useState("");
   const [plate, setPlate] = useState("");
@@ -55,6 +61,7 @@ export const SaveTripDialog = ({
     setLoadDate(defaultDate);
     setUnloadDate("");
     setPlate(readLastPlate());
+    setDriverId(null);
     setError(null);
   }, [open, defaultDate]);
 
@@ -74,7 +81,7 @@ export const SaveTripDialog = ({
 
     setError(null);
     try {
-      await onSave({ loadDate, unloadDate: unloadDate || null, plate });
+      await onSave({ loadDate, unloadDate: unloadDate || null, plate, driverId });
       rememberPlate(plate);
       onOpenChange(false);
     } catch (saveError) {
@@ -87,10 +94,10 @@ export const SaveTripDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Salvar viagem no histórico</DialogTitle>
+          <DialogTitle>Incluir no controle de frota</DialogTitle>
           <DialogDescription>
-            A placa separa o histórico por veículo. O período de fechamento segue a data de
-            carregamento.
+            A viagem entra como realizada no Controle de frota. A placa e o motorista servem para
+            filtrar; o período de fechamento segue a data de carregamento.
           </DialogDescription>
         </DialogHeader>
 
@@ -145,6 +152,8 @@ export const SaveTripDialog = ({
             <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">{plateHint}</p>
           </div>
 
+          <DriverSelect id="trip-driver" drivers={drivers} value={driverId} onChange={setDriverId} />
+
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="load-date" className="mb-1.5">
@@ -193,7 +202,7 @@ export const SaveTripDialog = ({
           </Button>
           <Button type="button" onClick={handleSave} disabled={saving}>
             {saving ? <Loader2 className="animate-spin" /> : <BookmarkPlus />}
-            Salvar viagem
+            Incluir viagem
           </Button>
         </DialogFooter>
       </DialogContent>
