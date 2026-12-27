@@ -122,6 +122,24 @@ await journey(async ({ page, step, login, log }) => {
       log("filtro por motorista: 1 viagem");
     });
 
+    // Only reads the preview: never presses "Enviar" or "Abrir no WhatsApp".
+    await step("whatsapp-motorista", async () => {
+      await page.getByRole("button", { name: "WhatsApp" }).first().click();
+      const dialog = page.getByRole("dialog");
+      const preview = dialog.locator("pre");
+      await expect(dialog.getByRole("combobox", { name: "Motorista" })).toContainText(DRIVER);
+      await expect(preview).toContainText(`Motorista: ${DRIVER}`);
+      await expect(preview).toContainText("Viagens: 1");
+      await dialog.getByRole("combobox", { name: "Motorista" }).click();
+      await page.getByRole("option", { name: "Todos os motoristas" }).click();
+      await expect(preview).toContainText("Motorista: Todos");
+      await expect(preview).not.toContainText("Viagens: 1\n");
+      await dialog.getByRole("button", { name: "Com as viagens" }).click();
+      await expect(preview).toContainText(`· ${DRIVER}`);
+      log(`prévia (todos): ${(await preview.innerText()).split("\n").slice(0, 6).join(" | ")}`);
+      await page.keyboard.press("Escape");
+    });
+
     await step("dialogo-pdf", async () => {
       await page.getByRole("button", { name: "Gerar PDF" }).first().click();
       const dialog = page.getByRole("dialog");

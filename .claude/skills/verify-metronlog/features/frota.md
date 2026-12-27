@@ -10,7 +10,7 @@
 Log in → "Controle de frota".
 
 ## Driving it with verify
-`verify run frota` creates "Verify Motorista Teste" (valid test CPF 529.982.247-25, photo), a manual trip and a trip from a saved Sorriso → Santos query, both with plate VER1F23; checks the invalid-CPF message, the masked CPF, the CNH warning, the photo, the driver filter (1 trip), the PDF dialog; then removes every VER1F23 trip, the query and the driver. The `finally` block repeats the cleanup and logs `cleanup: {...}`: all false means nothing was left.
+`verify run frota` creates "Verify Motorista Teste" (valid test CPF 529.982.247-25, photo), a manual trip and a trip from a saved Sorriso → Santos query, both with plate VER1F23; checks the invalid-CPF message, the masked CPF, the CNH warning, the photo, the driver filter (1 trip), the PDF dialog; opens the WhatsApp dialog (`#history-driver` select, preview only: "Motorista: …", then "Todos os motoristas"; never sends), then removes every VER1F23 trip, the query and the driver. The `finally` block repeats the cleanup and logs `cleanup: {...}`: all false means nothing was left.
 
 ## Gotchas
 - Writes to the real Supabase (tables `metronlog_fleet_drivers`, `metronlog_driver_trips`, `metronlog_route_queries`, bucket `metronlog-driver-photos`). Remove test trips by the test plate, not by route name: a trip from a query carries full labels like "Sorriso - MT", so the remove button is "Remover viagem Sorriso - MT - Santos - SP".

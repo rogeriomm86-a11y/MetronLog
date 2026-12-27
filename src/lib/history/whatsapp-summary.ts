@@ -13,6 +13,8 @@ type SummaryMessageInput = {
   trips: TripRecord[];
   /** Placa filtrada; null = todos os veículos. */
   plate: string | null;
+  /** Nome do motorista filtrado ("Sem motorista" para as viagens sem); null = todos. */
+  driver?: string | null;
 };
 
 const byLoadDate = (a: TripRecord, b: TripRecord): number => a.loadDate.localeCompare(b.loadDate);
@@ -31,11 +33,12 @@ const categoryLines = (trips: TripRecord[]): string[] => {
 };
 
 /** Texto do resumo do período no formato do WhatsApp (*negrito*). */
-export const buildHistoryMessage = ({ mode, summary, trips, plate }: SummaryMessageInput): string => {
+export const buildHistoryMessage = ({ mode, summary, trips, plate, driver = null }: SummaryMessageInput): string => {
   const lines = [
     "*MetronLog - Resumo do período*",
     `Período: ${summary.period.label}`,
     `Veículo: ${plate === null ? "Todos" : plateLabel(plate)}`,
+    `Motorista: ${driver ?? "Todos"}`,
     "",
     `Viagens: ${summary.trips}`,
     `KM rodados: ${formatKm(summary.km)}`,
@@ -54,8 +57,9 @@ export const buildHistoryMessage = ({ mode, summary, trips, plate }: SummaryMess
     lines.push("", "*Viagens*");
     [...trips].sort(byLoadDate).forEach((trip, index) => {
       const platePart = plate === null && trip.vehiclePlate ? ` · ${plateLabel(trip.vehiclePlate)}` : "";
+      const driverPart = driver === null && trip.driverName ? ` · ${trip.driverName}` : "";
       lines.push(
-        `${index + 1}. ${formatTripDate(trip.loadDate)}${platePart}`,
+        `${index + 1}. ${formatTripDate(trip.loadDate)}${platePart}${driverPart}`,
         `   ${trip.origin} → ${trip.destination} (${formatKm(trip.distanceKm)})`,
         `   Frete ${formatBRL(trip.freightValue)} · Custos ${formatBRL(trip.totalCost)} · Sobra ${formatBRL(trip.netProfit)}`,
       );

@@ -13,9 +13,17 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useWhatsappConnected } from "@/hooks/use-whatsapp-connected";
 import { buildWhatsAppLink } from "@/lib/freight/client-message";
+import { summarizePeriod } from "@/lib/history/periods";
 import { buildHistoryMessage, type SummaryMessageMode } from "@/lib/history/whatsapp-summary";
 import { formatPhoneInput, isValidPhone, toInternational } from "@/lib/whatsapp/phone";
 import { sendText } from "@/lib/whatsapp/waha-api";
@@ -51,6 +59,10 @@ const FORMATS: { mode: SummaryMessageMode; title: string; icon: typeof FileText 
   { mode: "detalhado", title: "Com as viagens", icon: ListTree },
 ];
 
+const ALL_DRIVERS = "todos";
+/** O Select não aceita valor vazio: "Sem motorista" (id "") usa esta chave. */
+const NO_DRIVER = "sem-motorista";
+
 const timeLabel = (date: Date) =>
   new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" }).format(date);
 
@@ -63,19 +75,31 @@ export const SendHistoryDialog = ({ open, onOpenChange, history }: SendHistoryDi
   const [sending, setSending] = useState(false);
   const [lastSent, setLastSent] = useState<{ key: string; at: Date } | null>(null);
 
+  // "" = viagens sem motorista; ALL_DRIVERS = todos. Abre com o filtro da tela.
+  const [driverId, setDriverId] = useState<string>(ALL_DRIVERS);
+
   useEffect(() => {
     if (!open) return;
     setPhone(formatPhoneInput(readLastPhone()));
     setLastSent(null);
-  }, [open]);
+    setDriverId(history.selectedDriver ?? ALL_DRIVERS);
+  }, [open, history.selectedDriver]);
 
-  const summary = history.selectedPeriod;
+  const driverName =
+    driverId === ALL_DRIVERS ? null : (history.driverOptions.find((option) => option.id === driverId)?.name ?? null);
+  const trips = history.allPeriodTrips.filter(
+    (trip) =>
+      (history.selectedPlate === null || (trip.vehiclePlate ?? "").toUpperCase() === history.selectedPlate) &&
+      (driverId === ALL_DRIVERS || (trip.driverId ?? "") === driverId),
+  );
+  const summary = history.selectedPeriod ? summarizePeriod(history.selectedPeriod.period, trips) : null;
   const message = summary
     ? buildHistoryMessage({
         mode,
         summary,
-        trips: history.selectedTrips,
+        trips,
         plate: history.selectedPlate,
+        driver: driverName,
       })
     : "";
 
@@ -134,6 +158,30 @@ export const SendHistoryDialog = ({ open, onOpenChange, history }: SendHistoryDi
               onChange={(event) => setPhone(formatPhoneInput(event.target.value))}
             />
           </div>
+
+          {history.driverOptions.length > 0 ? (
+            <div>
+              <Label htmlFor="history-driver" className="mb-1.5">
+                Motorista
+              </Label>
+              <Select
+                value={driverId === "" ? NO_DRIVER : driverId}
+                onValueChange={(value) => setDriverId(value === NO_DRIVER ? "" : value)}
+              >
+                <SelectTrigger id="history-driver">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="max-h-[260px]">
+                  <SelectItem value={ALL_DRIVERS}>Todos os motoristas</SelectItem>
+                  {history.driverOptions.map((option) => (
+                    <SelectItem key={option.id || NO_DRIVER} value={option.id || NO_DRIVER}>
+                      {option.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
 
           <div>
             <p className="label-caps mb-2">Formato</p>

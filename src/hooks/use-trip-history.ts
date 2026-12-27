@@ -68,6 +68,8 @@ export type TripHistory = {
   selectedTrips: TripRecord[];
   /** Todas as viagens do período, sem o filtro de placa (usado na impressão). */
   periodTrips: TripRecord[];
+  /** Viagens do período sem nenhum filtro de placa ou motorista (o WhatsApp filtra por conta própria). */
+  allPeriodTrips: TripRecord[];
   plates: string[];
   selectedPlate: string | null;
   selectPlate: (plate: string | null) => void;
@@ -268,6 +270,16 @@ export const useTripHistory = (): TripHistory => {
     [customRange, visibleTrips, selectedPeriod, closingDay],
   );
 
+  const allPeriodTrips = useMemo(
+    () =>
+      customRange
+        ? tripsInRange(trips, customRange.start, customRange.end)
+        : selectedPeriod
+          ? tripsForPeriod(trips, selectedPeriod.period, closingDay)
+          : [],
+    [customRange, trips, selectedPeriod, closingDay],
+  );
+
   /* Para a impressão: aplica o motorista, mas não a placa (a impressão escolhe as placas). */
   const driverTrips = useMemo(
     () => (selectedDriver === null ? trips : trips.filter((trip) => (trip.driverId ?? "") === selectedDriver)),
@@ -323,6 +335,7 @@ export const useTripHistory = (): TripHistory => {
     selectedPeriod,
     selectedTrips,
     periodTrips,
+    allPeriodTrips,
     plates,
     selectedPlate,
     selectPlate,
