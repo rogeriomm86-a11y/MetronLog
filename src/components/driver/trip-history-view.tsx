@@ -1,10 +1,22 @@
 import { useState } from "react";
-import { AlertTriangle, BarChart3, CalendarRange, FileDown, MessageCircle, Paperclip, Plus, RefreshCw, Truck, UserRound } from "lucide-react";
+import {
+  AlertTriangle,
+  BarChart3,
+  CalendarRange,
+  FileDown,
+  MessageCircle,
+  Paperclip,
+  Plus,
+  RefreshCw,
+  Truck,
+  UserRound,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAuth } from "@/components/auth/auth-provider";
 import { EditTripDialog } from "@/components/driver/edit-trip-dialog";
 import { HistoryClosingCard } from "@/components/driver/history-closing-card";
 import { HistorySummaryCard } from "@/components/driver/history-summary-card";
@@ -14,6 +26,7 @@ import { HistoryPeriodComparison } from "@/components/driver/history-period-comp
 import { HistoryTripList } from "@/components/driver/history-trip-list";
 import { PrintHistoryDialog } from "@/components/driver/print-history-dialog";
 import { SendHistoryDialog } from "@/components/driver/send-history-dialog";
+import { groupTripsByPeriod, summarizePeriod } from "@/lib/history/periods";
 import { printHistory, type PrintMode } from "@/lib/history/print";
 import { plateLabel, sortPlates } from "@/lib/history/plate";
 import { cn } from "@/lib/utils";
@@ -52,26 +65,26 @@ const HistoryError = ({ message, onRetry }: { message: string; onRetry: () => Pr
   </Card>
 );
 
-const HistoryEmpty = ({ onAdd }: { onAdd: () => void }) => (
+const HistoryEmpty = ({ onAdd }: { onAdd: (() => void) | null }) => (
   <Card className="border-dashed shadow-none">
     <CardContent className="flex flex-col items-center gap-4 px-6 py-10 text-center">
       <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-money-soft text-money-soft-foreground">
         <Truck className="h-6 w-6" />
       </span>
       <div className="space-y-1.5">
-        <p className="font-display text-[16px] font-semibold text-foreground">
-          Nenhuma viagem realizada ainda
-        </p>
+        <p className="font-display text-[16px] font-semibold text-foreground">Nenhuma viagem realizada ainda</p>
         <p className="max-w-[360px] text-[13px] leading-relaxed text-muted-foreground">
           Inclua aqui as viagens feitas, ou use{" "}
-          <span className="font-semibold text-foreground">Incluir no controle de frota</span> no
-          "Vale a pena?", para acompanhar gastos e receitas por veículo e motorista.
+          <span className="font-semibold text-foreground">Incluir no controle de frota</span> no "Vale a pena?", para
+          acompanhar gastos e receitas por veículo e motorista.
         </p>
       </div>
-      <Button type="button" size="sm" onClick={onAdd}>
-        <Plus />
-        Incluir viagem
-      </Button>
+      {onAdd ? (
+        <Button type="button" size="sm" onClick={onAdd}>
+          <Plus />
+          Incluir viagem
+        </Button>
+      ) : null}
     </CardContent>
   </Card>
 );
@@ -79,10 +92,12 @@ const HistoryEmpty = ({ onAdd }: { onAdd: () => void }) => (
 export const TripHistoryView = ({ history, drivers }: { history: TripHistory; drivers: FleetDriver[] }) => {
   const [printOpen, setPrintOpen] = useState(false);
   const [adding, setAdding] = useState(false);
+  const { isSubuser, can } = useAuth();
+  const canAdd = can("frota_incluir");
 
   const handleCreate = async (_id: string | null, input: TripInput) => {
     await history.saveTrip(input);
-    toast.success("Viagem incluída no controle");
+    toast.success(isSubuser ? "Viagem enviada para aprovação" : "Viagem incluída no controle");
   };
 
   const driverLabel =
@@ -93,24 +108,29 @@ export const TripHistoryView = ({ history, drivers }: { history: TripHistory; dr
 
   if (history.loading) return <HistoryLoading />;
 
-  const handlePrint = (plates: string[], mode: PrintMode) => {
+  const handlePrint = (plates: string[], mode: PrintMode, driverId: string | null) => {
     if (!history.selectedPeriod) return;
+    const printDriver =
+      driverId === null ? null : (history.driverOptions.find((option) => option.id === driverId)?.name ?? null);
+    // Total geral e comparativo seguem o motorista escolhido aqui, não o filtro da tela.
+    const ofDriver = <T extends { driverId: string | null }>(trips: T[]) =>
+      driverId === null ? trips : trips.filter((trip) => (trip.driverId ?? "") === driverId);
+    const driverTrips = ofDriver(history.trips);
+    const allTime = summarizePeriod(history.selectedPeriod.period, driverTrips);
     printHistory({
       mode,
       periodLabel: history.selectedPeriod.period.label,
       closingDay: history.closingDay,
-      periods: history.periods,
-      trips: history.periodTrips,
+      periods: groupTripsByPeriod(driverTrips, history.closingDay).periods,
+      trips: ofDriver(history.allPeriodTrips),
       plates,
-      allTime: history.totals,
-      driverLabel,
+      allTime,
+      driverLabel: printDriver,
     });
     setPrintOpen(false);
   };
 
-  const periodPlateValues = history.periodTrips.map((trip) =>
-    (trip.vehiclePlate ?? "").toUpperCase(),
-  );
+  const periodPlateValues = history.allPeriodTrips.map((trip) => (trip.vehiclePlate ?? "").toUpperCase());
   const periodPlates = [
     ...(periodPlateValues.some((value) => value === "") ? [""] : []),
     ...sortPlates(periodPlateValues.filter(Boolean)),
@@ -120,42 +140,52 @@ export const TripHistoryView = ({ history, drivers }: { history: TripHistory; dr
     <div className="space-y-4">
       {history.error ? <HistoryError message={history.error} onRetry={history.refresh} /> : null}
 
-      <div className="flex justify-end">
-        <Button type="button" size="sm" onClick={() => setAdding(true)}>
-          <Plus />
-          Incluir viagem
-        </Button>
-      </div>
+      {canAdd ? (
+        <div className="flex justify-end">
+          <Button type="button" size="sm" onClick={() => setAdding(true)}>
+            <Plus />
+            Incluir viagem
+          </Button>
+        </div>
+      ) : null}
 
       <HistoryClosingCard history={history} />
 
       {history.trips.length === 0 ? (
-        <HistoryEmpty onAdd={() => setAdding(true)} />
+        <HistoryEmpty onAdd={canAdd ? () => setAdding(true) : null} />
       ) : (
         <>
           <div className="space-y-3">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-[12.5px] leading-snug text-muted-foreground">
                 Período selecionado:{" "}
-                <span className="font-semibold text-foreground">
-                  {history.selectedPeriod?.period.label}
-                </span>
+                <span className="font-semibold text-foreground">{history.selectedPeriod?.period.label}</span>
                 {history.selectedPlate !== null ? (
-                  <> · <span className="font-semibold text-foreground">{plateLabel(history.selectedPlate)}</span></>
+                  <>
+                    {" "}
+                    · <span className="font-semibold text-foreground">{plateLabel(history.selectedPlate)}</span>
+                  </>
                 ) : null}
                 {driverLabel ? (
-                  <> · <span className="font-semibold text-foreground">{driverLabel}</span></>
+                  <>
+                    {" "}
+                    · <span className="font-semibold text-foreground">{driverLabel}</span>
+                  </>
                 ) : null}
               </p>
               <div className="flex gap-2 self-start sm:self-auto">
-                <Button type="button" variant="outline" size="sm" onClick={() => setSendOpen(true)}>
-                  <MessageCircle />
-                  WhatsApp
-                </Button>
-                <Button type="button" variant="outline" size="sm" onClick={() => setPrintOpen(true)}>
-                  <FileDown />
-                  Gerar PDF
-                </Button>
+                {can("whatsapp") ? (
+                  <Button type="button" variant="outline" size="sm" onClick={() => setSendOpen(true)}>
+                    <MessageCircle />
+                    WhatsApp
+                  </Button>
+                ) : null}
+                {can("pdf") ? (
+                  <Button type="button" variant="outline" size="sm" onClick={() => setPrintOpen(true)}>
+                    <FileDown />
+                    Gerar PDF
+                  </Button>
+                ) : null}
               </div>
             </div>
 
@@ -198,7 +228,8 @@ export const TripHistoryView = ({ history, drivers }: { history: TripHistory; dr
               </div>
             ) : null}
 
-            {history.driverOptions.length > 1 || history.driverOptions.some((option) => option.id !== "") ? (
+            {!isSubuser &&
+            (history.driverOptions.length > 1 || history.driverOptions.some((option) => option.id !== "")) ? (
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="label-caps mr-1">Motorista</span>
                 <button
@@ -244,10 +275,12 @@ export const TripHistoryView = ({ history, drivers }: { history: TripHistory; dr
                 <BarChart3 className="h-3.5 w-3.5" />
                 Resumo
               </TabsTrigger>
-              <TabsTrigger value="comprovantes" className="h-7 flex-none px-3 text-[12.5px]">
-                <Paperclip className="h-3.5 w-3.5" />
-                Comprovantes
-              </TabsTrigger>
+              {!isSubuser || can("comprovantes") ? (
+                <TabsTrigger value="comprovantes" className="h-7 flex-none px-3 text-[12.5px]">
+                  <Paperclip className="h-3.5 w-3.5" />
+                  Comprovantes
+                </TabsTrigger>
+              ) : null}
             </TabsList>
 
             <TabsContent value="resumo" className="mt-4 space-y-4">
@@ -266,6 +299,7 @@ export const TripHistoryView = ({ history, drivers }: { history: TripHistory; dr
                 onUpdate={history.editTrip}
                 onDuplicate={history.duplicateTrip}
                 onDelete={history.removeTrip}
+                readOnly={isSubuser}
               />
             </TabsContent>
 
@@ -290,6 +324,8 @@ export const TripHistoryView = ({ history, drivers }: { history: TripHistory; dr
         onOpenChange={setPrintOpen}
         periodLabel={history.selectedPeriod?.period.label ?? ""}
         plates={periodPlates}
+        drivers={history.driverOptions}
+        defaultDriver={history.selectedDriver}
         onPrint={handlePrint}
       />
 
@@ -297,6 +333,9 @@ export const TripHistoryView = ({ history, drivers }: { history: TripHistory; dr
         trip={adding ? "new" : null}
         drivers={drivers}
         saving={history.saving}
+        hideDriver={isSubuser}
+        title={isSubuser ? "Lançar viagem realizada" : undefined}
+        saveLabel={isSubuser ? "Enviar para aprovação" : undefined}
         onOpenChange={(open) => {
           if (!open) setAdding(false);
         }}

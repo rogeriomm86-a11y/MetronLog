@@ -13,8 +13,14 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   jpeg: "image/jpeg",
 };
 
+export type ReceiptStatus = "pendente" | "aprovado" | "recusado";
+
 export type ReceiptRecord = {
   id: string;
+  /** Comprovante enviado por motorista espera a aprovação do master. */
+  status: ReceiptStatus;
+  createdBy: string | null;
+  reviewNote: string | null;
   tripId: string;
   costKey: string;
   costLabel: string;
@@ -34,7 +40,11 @@ export const tripCosts = (trip: TripRecord): TripCost[] => {
     { key: "diesel", label: "Diesel", value: trip.dieselCost },
     { key: "pedagio", label: "Pedágio", value: trip.tollCost },
     { key: "comissao", label: "Comissão", value: trip.commissionCost },
-    { key: "depreciacao", label: "Desgaste / depreciação", value: trip.depreciationCost },
+    {
+      key: "depreciacao",
+      label: "Desgaste / depreciação",
+      value: trip.depreciationCost,
+    },
   ];
   const expenses = trip.expenses.map((expense) => ({
     key: `despesa:${expense.id}`,
@@ -48,6 +58,9 @@ export const tripCosts = (trip: TripRecord): TripCost[] => {
 
 type ReceiptRow = {
   id: string;
+  status?: string | null;
+  created_by?: string | null;
+  review_note?: string | null;
   trip_id: string;
   cost_key: string;
   cost_label: string;
@@ -61,6 +74,9 @@ type ReceiptRow = {
 
 const toReceipt = (row: ReceiptRow): ReceiptRecord => ({
   id: row.id,
+  status: row.status === "pendente" || row.status === "recusado" ? row.status : "aprovado",
+  createdBy: row.created_by ?? null,
+  reviewNote: row.review_note ?? null,
   tripId: row.trip_id,
   costKey: row.cost_key,
   costLabel: row.cost_label,
@@ -103,11 +119,7 @@ export const listReceipts = async (): Promise<ReceiptRecord[]> => {
   return ((data ?? []) as ReceiptRow[]).map(toReceipt);
 };
 
-export const uploadReceipt = async (
-  trip: TripRecord,
-  cost: TripCost,
-  file: File,
-): Promise<ReceiptRecord> => {
+export const uploadReceipt = async (trip: TripRecord, cost: TripCost, file: File): Promise<ReceiptRecord> => {
   const problem = validateReceiptFile(file);
   if (problem) throw new Error(problem);
   const mimeType = receiptMimeType(file) as string;
@@ -121,7 +133,9 @@ export const uploadReceipt = async (
   const random = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
     byte.toString(16).padStart(2, "0"),
   ).join("");
-  const filePath = `${userData.user.id}/${trip.id}/${random}.${extension}`;
+  // O arquivo fica na pasta do dono da viagem. Motorista (subusuário) envia para a do master, pendente.
+  const fromSubuser = trip.userId !== userData.user.id;
+  const filePath = `${trip.userId}/${trip.id}/${random}.${extension}`;
 
   const { error: uploadError } = await supabase.storage
     .from(RECEIPTS_BUCKET)
@@ -131,6 +145,8 @@ export const uploadReceipt = async (
   const { data, error } = await supabase
     .from("metronlog_trip_receipts")
     .insert({
+      user_id: trip.userId,
+      ...(fromSubuser ? { status: "pendente" } : {}),
       trip_id: trip.id,
       cost_key: cost.key,
       cost_label: cost.label,
@@ -152,26 +168,43 @@ export const uploadReceipt = async (
 
 /** Link temporário (5 min) para abrir o arquivo: o bucket é privado. */
 export const receiptUrl = async (receipt: ReceiptRecord): Promise<string> => {
-  const { data, error } = await supabase.storage
-    .from(RECEIPTS_BUCKET)
-    .createSignedUrl(receipt.filePath, 300);
+  const { data, error } = await supabase.storage.from(RECEIPTS_BUCKET).createSignedUrl(receipt.filePath, 300);
   if (error) throw error;
   return data.signedUrl;
 };
 
+/** Arquivo antes da linha: a regra do Storage do subusuário confere a linha do comprovante. */
 export const deleteReceipt = async (receipt: ReceiptRecord): Promise<void> => {
   await ensureSession();
+  await supabase.storage.from(RECEIPTS_BUCKET).remove([receipt.filePath]);
   const { error } = await supabase.from("metronlog_trip_receipts").delete().eq("id", receipt.id);
   if (error) throw error;
-  await supabase.storage.from(RECEIPTS_BUCKET).remove([receipt.filePath]);
+};
+
+/** O master aprova ou recusa (com motivo) um comprovante enviado por motorista. */
+export const reviewReceipt = async (
+  id: string,
+  status: "aprovado" | "recusado",
+  note: string | null,
+): Promise<ReceiptRecord> => {
+  await ensureSession();
+  const { data, error } = await supabase
+    .from("metronlog_trip_receipts")
+    .update({
+      status,
+      review_note: status === "recusado" ? note?.trim().slice(0, 300) || null : null,
+      reviewed_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .select("*")
+    .single();
+  if (error) throw error;
+  return toReceipt(data as ReceiptRow);
 };
 
 /** Apaga os arquivos de uma viagem antes de ela ser removida (o banco apaga as linhas). */
 export const deleteTripReceiptFiles = async (tripId: string): Promise<void> => {
-  const { data, error } = await supabase
-    .from("metronlog_trip_receipts")
-    .select("file_path")
-    .eq("trip_id", tripId);
+  const { data, error } = await supabase.from("metronlog_trip_receipts").select("file_path").eq("trip_id", tripId);
   if (error) throw error;
   const paths = (data ?? []).map((row) => row.file_path);
   if (paths.length > 0) {

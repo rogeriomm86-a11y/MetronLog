@@ -10,6 +10,7 @@ This directory is the maintained list of Metronlog's user-facing features and ho
 | Fleet control: realized trips, drivers, driver filter, PDF, query → fleet | [frota.md](frota.md) | yes | no | yes: test driver, trips (plate VER1F23) and a query, always removed |
 | Custom period (Controle de frota → Viagens realizadas) | [vale-a-pena.md](vale-a-pena.md#custom-period-fechamento-e-períodos) | yes | no | no |
 | Receipts tab (Controle de frota → Viagens realizadas → Comprovantes) | [comprovantes.md](comprovantes.md) | yes | no | yes: one test PDF, always removed |
+| Driver subusers: invite, permissions, approvals, blocking | [subusuario.md](subusuario.md) | yes | no | yes: test driver, a real test sub account (login vsub*), trips (plate VER2S34), always removed |
 | AI help assistant | [assistente.md](assistente.md) | yes | no | no (spends AI tokens) |
 | Account management (admin) | [contas-admin.md](contas-admin.md) | yes | yes | no |
 | WhatsApp connection (admin) | [config-whatsapp.md](config-whatsapp.md) | yes | yes | no |
@@ -24,7 +25,7 @@ This directory is the maintained list of Metronlog's user-facing features and ho
 ## Driving conventions
 
 - Prefer ids, ARIA roles and accessible names (see SKILL.md, Drive) over CSS classes or positions.
-- Journeys are read-only against the shared Supabase project and the real WhatsApp, except `comprovantes` and `frota`, which write test data and always remove it. Any new write needs an explicit request from the user and its own cleanup.
+- Journeys are read-only against the shared Supabase project and the real WhatsApp, except `comprovantes`, `frota` and `subusuario`, which write test data and always remove it. Any new write needs an explicit request from the user and its own cleanup.
 - Every journey logs out at the end, which frees the device slot.
 
 ## Proof and skip reporting

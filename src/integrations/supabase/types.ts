@@ -3387,6 +3387,39 @@ export type Database = {
         }
         Relationships: []
       }
+      metronlog_driver_invites: {
+        Row: {
+          created_at: string
+          driver_id: string
+          expires_at: string
+          id: string
+          master_id: string
+          token_hash: string
+          used_at: string | null
+          used_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          driver_id: string
+          expires_at?: string
+          id?: string
+          master_id?: string
+          token_hash: string
+          used_at?: string | null
+          used_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          driver_id?: string
+          expires_at?: string
+          id?: string
+          master_id?: string
+          token_hash?: string
+          used_at?: string | null
+          used_by?: string | null
+        }
+        Relationships: []
+      }
       metronlog_driver_settings: {
         Row: {
           axles: number
@@ -3416,6 +3449,10 @@ export type Database = {
       }
       metronlog_driver_trips: {
         Row: {
+          created_by: string | null
+          review_note: string | null
+          reviewed_at: string | null
+          status: string
           additional_cost: number
           axles: number
           commission_cost: number
@@ -3439,6 +3476,10 @@ export type Database = {
           vehicle_plate: string | null
         }
         Insert: {
+          created_by?: string | null
+          review_note?: string | null
+          reviewed_at?: string | null
+          status?: string
           additional_cost?: number
           axles?: number
           commission_cost?: number
@@ -3462,6 +3503,10 @@ export type Database = {
           vehicle_plate?: string | null
         }
         Update: {
+          created_by?: string | null
+          review_note?: string | null
+          reviewed_at?: string | null
+          status?: string
           additional_cost?: number
           axles?: number
           commission_cost?: number
@@ -3625,6 +3670,10 @@ export type Database = {
       }
       metronlog_trip_receipts: {
         Row: {
+          created_by: string | null
+          review_note: string | null
+          reviewed_at: string | null
+          status: string
           cost_key: string
           cost_label: string
           cost_value: number
@@ -3638,6 +3687,10 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          created_by?: string | null
+          review_note?: string | null
+          reviewed_at?: string | null
+          status?: string
           cost_key: string
           cost_label: string
           cost_value?: number
@@ -3651,6 +3704,10 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          created_by?: string | null
+          review_note?: string | null
+          reviewed_at?: string | null
+          status?: string
           cost_key?: string
           cost_label?: string
           cost_value?: number
@@ -3667,6 +3724,9 @@ export type Database = {
       }
       metronlog_profiles: {
         Row: {
+          fleet_driver_id: string | null
+          master_id: string | null
+          permissions: Json
           created_at: string
           email: string | null
           full_name: string
@@ -3679,6 +3739,9 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          fleet_driver_id?: string | null
+          master_id?: string | null
+          permissions?: Json
           created_at?: string
           email?: string | null
           full_name: string
@@ -3691,6 +3754,9 @@ export type Database = {
           user_id: string
         }
         Update: {
+          fleet_driver_id?: string | null
+          master_id?: string | null
+          permissions?: Json
           created_at?: string
           email?: string | null
           full_name?: string
@@ -3709,9 +3775,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      metronlog_create_driver_invite: {
+        Args: { p_driver: string }
+        Returns: string
+      }
       metronlog_is_admin: {
         Args: Record<PropertyKey, never>
         Returns: boolean
+      }
+      metronlog_set_subuser_permissions: {
+        Args: { p_user: string; p_permissions: Json }
+        Returns: Json
       }
     }
     Enums: {

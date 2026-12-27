@@ -89,7 +89,7 @@ Tem duas sub-abas: **Analisar viagem** e **Histórico** (consultas de rota salva
 - O ícone de caminhão inclui a consulta no Controle de frota como viagem realizada; a lixeira remove a consulta (as viagens do controle não mudam).
 
 # Aba "Controle de frota"
-Tem duas sub-abas: **Viagens realizadas** e **Motoristas**.
+Tem três sub-abas: **Viagens realizadas**, **Aprovações** e **Motoristas**. Só viagens aprovadas entram no resumo, nos períodos, no PDF e no WhatsApp.
 
 ## Viagens realizadas
 - **Incluir viagem** abre o formulário para lançar uma viagem feita direto no controle: datas, placa, motorista, origem, destino, distância, frete recebido (receita), diesel, pedágio, depreciação, comissão e despesas adicionais. Custos, sobra e margem são calculados.
@@ -99,7 +99,7 @@ Tem duas sub-abas: **Viagens realizadas** e **Motoristas**.
 - **Resumo do período**: viagens, KM rodados, receita, custos, margem, sobra acumulada e despesas extras por categoria.
 - **Comparar períodos**: toque num período para ver as viagens; a variação compara com o período anterior.
 - Dá para filtrar por veículo (placa) e por **Motorista**, **Editar viagem** (datas, placa, motorista, rota e valores; custos, sobra e margem são recalculados) e remover viagens.
-- **Gerar PDF**: escolha um veículo, vários ou **Todos os veículos**, e o tipo de relatório: **Resumo** (totais, resumo por veículo e comparativo de períodos) ou **Detalhado** (cada viagem, a composição dos custos e as despesas extras). Abre a janela de impressão do navegador: escolha **Salvar como PDF**. Com um motorista filtrado, o relatório mostra só as viagens dele.
+- **Gerar PDF**: escolha um veículo, vários ou **Todos os veículos**, e o tipo de relatório: **Resumo** (totais, resumo por veículo e comparativo de períodos) ou **Detalhado** (cada viagem, a composição dos custos e as despesas extras). Abre a janela de impressão do navegador: escolha **Salvar como PDF**. Na janela dá para escolher o **Motorista** (vem com o filtro da tela): o relatório, o total geral e o comparativo passam a ser só desse motorista.
 - **WhatsApp** (ao lado de **Gerar PDF**): envia o resumo do período selecionado (e do veículo filtrado) para um número. Na janela dá para escolher o **Motorista** (vem com o filtro da tela; **Todos os motoristas** ou **Sem motorista** também); a mensagem diz o motorista e, no formato com as viagens, o motorista de cada uma. Escolha o formato **Resumo** (totais e despesas extras) ou **Com as viagens** (lista cada viagem), confira a prévia e envie. O sistema lembra o último número usado. Para administradores com o WhatsApp da empresa conectado, o botão **Enviar** manda direto; para os demais, **Abrir no WhatsApp** abre a conversa com a mensagem pronta. **Copiar** copia o texto.
 - Sub-abas **Resumo** e **Comprovantes**: em **Comprovantes**, cada custo da viagem tem **Anexar** para enviar o comprovante (PDF, PNG ou JPG, até 10 MB); clique no nome para abrir e na lixeira para remover. O seletor **Período** no topo troca o período.
 
@@ -108,6 +108,18 @@ Tem duas sub-abas: **Viagens realizadas** e **Motoristas**.
 - A lista mostra foto, CPF parcialmente escondido, CNH, contato e avisos de **CNH vencida** ou que vence em até 30 dias.
 - Motorista inativo não aparece na hora de escolher, mas as viagens dele continuam. Remover apaga o cadastro e a foto; as viagens ficam sem motorista.
 - Cada conta vê só os seus motoristas e viagens.
+- **Acesso do motorista** (ícone de chave no cartão): se ele ainda não tem acesso, **Gerar link de convite** cria um link (vale 7 dias, funciona uma vez; gerar outro cancela o anterior). Copie ou use **Enviar pelo WhatsApp** (precisa do telefone no cadastro). Ao abrir o link, o motorista escolhe login (5 a 9 caracteres) e senha (6 a 10) e vira um subusuário da sua conta. O cartão passa a mostrar **Acesso: login**.
+- Com o acesso criado, a chave abre as **permissões**: **Acesso liberado** (desligado, ele não entra) e cada função: Cotação de frete, Vale a pena?, Ver as viagens dele, Lançar viagens, Enviar comprovantes, Gerar PDF, Resumo no WhatsApp e Assistente de ajuda. **Salvar permissões** aplica na próxima vez que ele abrir a página. **Excluir acesso** apaga a conta dele (as viagens aprovadas ficam).
+
+## Aprovações
+- Viagens lançadas pelos motoristas e comprovantes enviados por eles esperam aqui; o número em vermelho na sub-aba é quantos faltam.
+- Para cada viagem: **Aprovar**, **Corrigir** (abre o formulário; **Salvar e aprovar**) ou **Recusar** (informe o motivo, que o motorista vê). Para cada comprovante: clique no nome para abrir, depois **Aprovar** ou **Recusar** com motivo.
+
+# Acesso de motorista (subusuário)
+- O motorista entra com o login criado pelo convite e vê só as abas que o responsável liberou. Em **Controle de frota** ele tem **Minhas viagens** (só as viagens aprovadas em que ele é o motorista) e **Enviadas** (as que lançou e ainda não foram aprovadas, com a situação **Aguardando aprovação** ou **Recusada** e o motivo).
+- **Lançar viagem** (ou **Incluir no controle de frota** no "Vale a pena?") manda a viagem para aprovação, sempre com ele como motorista. Recusada, dá para **Editar** e reenviar ou remover.
+- Comprovantes enviados por ele aparecem como **Aguardando aprovação** até o responsável aprovar; ele só remove os que ainda não foram aprovados.
+- Se aparecer **Acesso bloqueado**, o responsável desligou o acesso. Se aparecer que nenhuma função foi liberada, peça ao responsável para liberar.
 
 # Aba "Contas" (só administradores)
 - Lista as contas com login, perfil (Administrador ou Cliente), situação da senha (provisória ou definida), limite de dispositivos, se está online e o último acesso.

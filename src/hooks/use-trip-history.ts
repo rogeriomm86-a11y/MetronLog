@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { useAuth } from "@/components/auth/auth-provider";
 import {
   buildCustomPeriod,
   groupTripsByPeriod,
@@ -15,6 +16,7 @@ import {
   createTrip,
   deleteTrip,
   listTrips,
+  reviewTrip as reviewTripRecord,
   updateTrip,
   type TripInput,
   type TripRecord,
@@ -47,7 +49,14 @@ export type HistoryTotals = {
 };
 
 export type TripHistory = {
+  /** Só as aprovadas: são elas que entram em resumo, períodos, PDF e WhatsApp. */
   trips: TripRecord[];
+  /** Lançadas por motorista e ainda não aprovadas (pendentes e recusadas). */
+  reviewQueue: TripRecord[];
+  /** O master aprova (opcionalmente corrigindo antes) ou recusa com motivo. */
+  reviewTrip: (id: string, status: "aprovada" | "recusada", note?: string | null) => Promise<void>;
+  /** Subusuário: o motorista dele, fixo em toda viagem que lançar. */
+  fixedDriverId: string | null;
   loading: boolean;
   saving: boolean;
   error: string | null;
@@ -66,9 +75,7 @@ export type TripHistory = {
   setCustomRange: (range: CustomRange | null) => void;
   selectedPeriod: PeriodSummary | null;
   selectedTrips: TripRecord[];
-  /** Todas as viagens do período, sem o filtro de placa (usado na impressão). */
-  periodTrips: TripRecord[];
-  /** Viagens do período sem nenhum filtro de placa ou motorista (o WhatsApp filtra por conta própria). */
+  /** Viagens do período sem filtro de placa ou motorista (PDF e WhatsApp filtram por conta própria). */
   allPeriodTrips: TripRecord[];
   plates: string[];
   selectedPlate: string | null;
@@ -97,7 +104,12 @@ const buildTotals = (records: TripRecord[]): HistoryTotals => {
 };
 
 export const useTripHistory = (): TripHistory => {
-  const [trips, setTrips] = useState<TripRecord[]>([]);
+  const { profile, isSubuser } = useAuth();
+  const ownerId = isSubuser ? (profile?.masterId ?? null) : null;
+  const fixedDriverId = isSubuser ? (profile?.fleetDriverId ?? null) : null;
+  const [records, setTrips] = useState<TripRecord[]>([]);
+  const trips = useMemo(() => records.filter((trip) => trip.status === "aprovada"), [records]);
+  const reviewQueue = useMemo(() => records.filter((trip) => trip.status !== "aprovada"), [records]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -111,40 +123,58 @@ export const useTripHistory = (): TripHistory => {
     setLoading(true);
     setError(null);
     try {
-      const records = await listTrips();
-      setTrips(records);
+      setTrips(await listTrips(ownerId ?? undefined));
     } catch (loadError) {
       console.error(loadError);
       setError("Não foi possível carregar o histórico agora.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [ownerId]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
-  const saveTrip = useCallback(async (trip: TripInput) => {
-    setSaving(true);
-    try {
-      const created = await createTrip(trip);
-      setTrips((current) => [created, ...current]);
-      setSelectedPeriodKey("");
-    } finally {
-      setSaving(false);
-    }
-  }, []);
+  /* O subusuário lança na frota do master, pendente e sempre como o motorista dele. */
+  const submit = useCallback(
+    (trip: TripInput) => (ownerId ? createTrip({ ...trip, driverId: fixedDriverId }, { ownerId }) : createTrip(trip)),
+    [ownerId, fixedDriverId],
+  );
 
-  const editTrip = useCallback(async (id: string, trip: TripInput) => {
-    setSaving(true);
-    try {
-      const updated = await updateTrip(id, trip);
-      setTrips((current) => current.map((item) => (item.id === id ? updated : item)));
-      setSelectedPeriodKey("");
-    } finally {
-      setSaving(false);
-    }
+  const saveTrip = useCallback(
+    async (trip: TripInput) => {
+      setSaving(true);
+      try {
+        const created = await submit(trip);
+        setTrips((current) => [created, ...current]);
+        setSelectedPeriodKey("");
+      } finally {
+        setSaving(false);
+      }
+    },
+    [submit],
+  );
+
+  const editTrip = useCallback(
+    async (id: string, trip: TripInput) => {
+      setSaving(true);
+      try {
+        const updated = ownerId
+          ? await updateTrip(id, { ...trip, driverId: fixedDriverId }, true)
+          : await updateTrip(id, trip);
+        setTrips((current) => current.map((item) => (item.id === id ? updated : item)));
+        setSelectedPeriodKey("");
+      } finally {
+        setSaving(false);
+      }
+    },
+    [ownerId, fixedDriverId],
+  );
+
+  const reviewTrip = useCallback(async (id: string, status: "aprovada" | "recusada", note: string | null = null) => {
+    const reviewed = await reviewTripRecord(id, status, note);
+    setTrips((current) => current.map((item) => (item.id === id ? reviewed : item)));
   }, []);
 
   const removeTrip = useCallback(async (id: string) => {
@@ -157,12 +187,12 @@ export const useTripHistory = (): TripHistory => {
   /* Duplica a viagem com a data de hoje, para repetir rotas já feitas. */
   const duplicateTrip = useCallback(
     async (id: string) => {
-      const original = trips.find((trip) => trip.id === id);
+      const original = records.find((trip) => trip.id === id);
       if (!original) return;
 
       setSaving(true);
       try {
-        const created = await createTrip({
+        const created = await submit({
           loadDate: todayIsoDate(),
           unloadDate: null,
           vehiclePlate: original.vehiclePlate,
@@ -185,7 +215,7 @@ export const useTripHistory = (): TripHistory => {
         setSaving(false);
       }
     },
-    [trips],
+    [records, submit],
   );
 
   const setClosingDay = useCallback((day: number) => {
@@ -254,9 +284,9 @@ export const useTripHistory = (): TripHistory => {
     () =>
       customPeriod
         ? summarizePeriod(customPeriod, tripsInRange(visibleTrips, customRange!.start, customRange!.end))
-        : periods.find((item) => item.period.key === activeKey) ??
-      periods.find((item) => item.period.key === currentPeriod.key) ??
-      null,
+        : (periods.find((item) => item.period.key === activeKey) ??
+          periods.find((item) => item.period.key === currentPeriod.key) ??
+          null),
     [customPeriod, customRange, visibleTrips, periods, activeKey, currentPeriod.key],
   );
 
@@ -280,22 +310,6 @@ export const useTripHistory = (): TripHistory => {
     [customRange, trips, selectedPeriod, closingDay],
   );
 
-  /* Para a impressão: aplica o motorista, mas não a placa (a impressão escolhe as placas). */
-  const driverTrips = useMemo(
-    () => (selectedDriver === null ? trips : trips.filter((trip) => (trip.driverId ?? "") === selectedDriver)),
-    [trips, selectedDriver],
-  );
-
-  const periodTrips = useMemo(
-    () =>
-      customRange
-        ? tripsInRange(driverTrips, customRange.start, customRange.end)
-        : selectedPeriod
-          ? tripsForPeriod(driverTrips, selectedPeriod.period, closingDay)
-          : [],
-    [customRange, driverTrips, selectedPeriod, closingDay],
-  );
-
   /* Escolher um período de fechamento (na comparação) sai do período personalizado. */
   const selectClosingPeriod = useCallback((key: string) => {
     setCustomRange(null);
@@ -316,6 +330,9 @@ export const useTripHistory = (): TripHistory => {
 
   return {
     trips,
+    reviewQueue,
+    reviewTrip,
+    fixedDriverId,
     loading,
     saving,
     error,
@@ -334,7 +351,6 @@ export const useTripHistory = (): TripHistory => {
     setCustomRange,
     selectedPeriod,
     selectedTrips,
-    periodTrips,
     allPeriodTrips,
     plates,
     selectedPlate,

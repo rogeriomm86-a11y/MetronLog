@@ -3,6 +3,7 @@ import { Gauge, History } from "lucide-react";
 import { toast } from "sonner";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAuth } from "@/components/auth/auth-provider";
 import { AdditionalExpensesCard } from "@/components/driver/additional-expenses-card";
 import { DriverCostsCard } from "@/components/driver/driver-costs-card";
 import { DriverResultPanel } from "@/components/driver/driver-result-panel";
@@ -29,6 +30,9 @@ export const DriverPanel = () => {
   const [view, setView] = useState<DriverView>("viagem");
   const [source, setSource] = useState<FleetSource | null>(null);
   const [savingTrip, setSavingTrip] = useState(false);
+  const { isSubuser, can, profile } = useAuth();
+  // Motorista (subusuário) lança na frota do master, pendente e sempre como ele mesmo.
+  const submitAs = isSubuser && profile?.masterId ? { ownerId: profile.masterId } : undefined;
 
   const { result } = check;
 
@@ -64,24 +68,27 @@ export const DriverPanel = () => {
     if (!sourceData) return;
     setSavingTrip(true);
     try {
-      await createTrip({
-        loadDate: dates.loadDate,
-        unloadDate: dates.unloadDate,
-        vehiclePlate: dates.plate,
-        driverId: dates.driverId,
-        origin: sourceData.origin,
-        destination: sourceData.destination,
-        distanceKm: sourceData.distanceKm,
-        freightValue: sourceData.freightValue,
-        dieselCost: sourceData.dieselCost,
-        tollCost: sourceData.tollCost,
-        depreciationCost: sourceData.depreciationCost,
-        commissionCost: sourceData.commissionCost,
-        additionalCost: sourceData.additionalCost,
-        axles: sourceData.axles,
-        expenses: sourceData.expenses,
-      });
-      toast.success("Viagem incluída no Controle de frota");
+      await createTrip(
+        {
+          loadDate: dates.loadDate,
+          unloadDate: dates.unloadDate,
+          vehiclePlate: dates.plate,
+          driverId: submitAs ? (profile?.fleetDriverId ?? null) : dates.driverId,
+          origin: sourceData.origin,
+          destination: sourceData.destination,
+          distanceKm: sourceData.distanceKm,
+          freightValue: sourceData.freightValue,
+          dieselCost: sourceData.dieselCost,
+          tollCost: sourceData.tollCost,
+          depreciationCost: sourceData.depreciationCost,
+          commissionCost: sourceData.commissionCost,
+          additionalCost: sourceData.additionalCost,
+          axles: sourceData.axles,
+          expenses: sourceData.expenses,
+        },
+        submitAs,
+      );
+      toast.success(submitAs ? "Viagem enviada para aprovação" : "Viagem incluída no Controle de frota");
     } finally {
       setSavingTrip(false);
     }
@@ -135,7 +142,7 @@ export const DriverPanel = () => {
                   check={check}
                   onSaveQuery={handleSaveQuery}
                   savingQuery={queries.saving}
-                  onAddToFleet={() => setSource({ kind: "analise" })}
+                  onAddToFleet={can("frota_incluir") ? () => setSource({ kind: "analise" }) : undefined}
                 />
               </div>
             </div>
@@ -145,7 +152,10 @@ export const DriverPanel = () => {
         </TabsContent>
 
         <TabsContent value="historico" className="mt-4">
-          <RouteQueryHistory history={queries} onAddToFleet={(query) => setSource({ kind: "consulta", query })} />
+          <RouteQueryHistory
+            history={queries}
+            onAddToFleet={can("frota_incluir") ? (query) => setSource({ kind: "consulta", query }) : undefined}
+          />
         </TabsContent>
       </Tabs>
 
@@ -158,6 +168,7 @@ export const DriverPanel = () => {
         saving={savingTrip}
         summary={summary}
         drivers={fleet.drivers}
+        hideDriver={isSubuser}
         onSave={handleAddToFleet}
       />
     </div>

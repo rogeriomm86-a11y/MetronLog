@@ -29,6 +29,11 @@ type EditTripDialogProps = {
   onOpenChange: (open: boolean) => void;
   /** id null = viagem nova. */
   onSave: (id: string | null, input: TripInput) => Promise<void>;
+  /** Motorista fixo (subusuário): esconde a escolha do motorista. */
+  hideDriver?: boolean;
+  /** Textos para outros usos, como corrigir antes de aprovar. */
+  title?: string;
+  saveLabel?: string;
 };
 
 const blankTrip = (): TripInput => ({
@@ -49,7 +54,16 @@ const blankTrip = (): TripInput => ({
   expenses: [],
 });
 
-export const EditTripDialog = ({ trip, drivers, saving, onOpenChange, onSave }: EditTripDialogProps) => {
+export const EditTripDialog = ({
+  trip,
+  drivers,
+  saving,
+  onOpenChange,
+  onSave,
+  hideDriver = false,
+  title,
+  saveLabel,
+}: EditTripDialogProps) => {
   const isNew = trip === "new";
   const [form, setForm] = useState<TripInput | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -123,7 +137,7 @@ export const EditTripDialog = ({ trip, drivers, saving, onOpenChange, onSave }: 
     <Dialog open={Boolean(trip)} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[88vh] max-w-xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{isNew ? "Incluir viagem realizada" : "Editar viagem"}</DialogTitle>
+          <DialogTitle>{title ?? (isNew ? "Incluir viagem realizada" : "Editar viagem")}</DialogTitle>
           <DialogDescription>
             {isNew
               ? "Informe datas, rota, frete recebido e gastos. Custos, sobra e margem são calculados."
@@ -168,29 +182,35 @@ export const EditTripDialog = ({ trip, drivers, saving, onOpenChange, onSave }: 
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="edit-plate" className="mb-1.5">
-                Placa do veículo
-              </Label>
-              <Input
-                id="edit-plate"
-                value={form.vehiclePlate ?? ""}
-                placeholder="ABC1D23"
-                maxLength={7}
-                autoCapitalize="characters"
-                autoCorrect="off"
-                spellCheck={false}
-                className="num uppercase tracking-[0.18em]"
-                onChange={(event) => patch({ vehiclePlate: normalizePlate(event.target.value) || null })}
-              />
-              <p className="mt-1.5 text-[11.5px] leading-snug text-muted-foreground">{plateHint}</p>
-            </div>
-            <DriverSelect
-              id="edit-driver"
-              drivers={drivers}
-              value={form.driverId}
-              onChange={(driverId) => patch({ driverId })}
-            />
+              <div>
+                <Label htmlFor="edit-plate" className="mb-1.5">
+                  Placa do veículo
+                </Label>
+                <Input
+                  id="edit-plate"
+                  value={form.vehiclePlate ?? ""}
+                  placeholder="ABC1D23"
+                  maxLength={7}
+                  autoCapitalize="characters"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  className="num uppercase tracking-[0.18em]"
+                  onChange={(event) =>
+                    patch({
+                      vehiclePlate: normalizePlate(event.target.value) || null,
+                    })
+                  }
+                />
+                <p className="mt-1.5 text-[11.5px] leading-snug text-muted-foreground">{plateHint}</p>
+              </div>
+              {hideDriver ? null : (
+                <DriverSelect
+                  id="edit-driver"
+                  drivers={drivers}
+                  value={form.driverId}
+                  onChange={(driverId) => patch({ driverId })}
+                />
+              )}
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -262,12 +282,9 @@ export const EditTripDialog = ({ trip, drivers, saving, onOpenChange, onSave }: 
             {hasItemizedExpenses ? (
               <div className="rounded-lg border border-border bg-muted/40 px-3.5 py-2.5">
                 <p className="label-caps">Despesas adicionais</p>
-                <p className="num text-[13.5px] font-semibold text-foreground">
-                  {formatBRL(form.additionalCost)}
-                </p>
+                <p className="num text-[13.5px] font-semibold text-foreground">{formatBRL(form.additionalCost)}</p>
                 <p className="mt-0.5 text-[11.5px] leading-snug text-muted-foreground">
-                  {form.expenses.length} lançamento(s) detalhado(s) preservado(s) do momento da
-                  análise.
+                  {form.expenses.length} lançamento(s) detalhado(s) preservado(s) do momento da análise.
                 </p>
               </div>
             ) : (
@@ -281,9 +298,7 @@ export const EditTripDialog = ({ trip, drivers, saving, onOpenChange, onSave }: 
 
             {totals ? (
               <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-border px-3.5 py-2.5">
-                <span className="text-[12.5px] text-muted-foreground">
-                  Custos {formatBRL(totals.totalCost)}
-                </span>
+                <span className="text-[12.5px] text-muted-foreground">Custos {formatBRL(totals.totalCost)}</span>
                 <span
                   className={cn(
                     "num text-[13px] font-semibold",
@@ -305,7 +320,7 @@ export const EditTripDialog = ({ trip, drivers, saving, onOpenChange, onSave }: 
           </Button>
           <Button type="button" onClick={handleSave} disabled={saving}>
             {saving ? <Loader2 className="animate-spin" /> : <Save />}
-            {isNew ? "Incluir viagem" : "Salvar alterações"}
+            {saveLabel ?? (isNew ? "Incluir viagem" : "Salvar alterações")}
           </Button>
         </DialogFooter>
       </DialogContent>

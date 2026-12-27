@@ -1,5 +1,17 @@
-import { useState } from "react";
-import { AlertTriangle, IdCard, Mail, MapPin, Pencil, Phone, RefreshCw, Trash2, UserPlus, UserRound } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  IdCard,
+  KeyRound,
+  Mail,
+  MapPin,
+  Pencil,
+  Phone,
+  RefreshCw,
+  Trash2,
+  UserPlus,
+  UserRound,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -16,7 +28,11 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useAuth } from "@/components/auth/auth-provider";
+import { DriverAccessDialog } from "@/components/fleet/driver-access-dialog";
 import { DriverFormDialog } from "@/components/fleet/driver-form-dialog";
+import { isActive } from "@/lib/auth/permissions";
+import { deleteSubuser, listSubusers, type Subuser } from "@/lib/auth/subusers";
 import type { FleetDrivers } from "@/hooks/use-fleet-drivers";
 import { cnhDaysLeft, formatPhone, maskCpf, type FleetDriver } from "@/lib/fleet/drivers";
 import { formatTripDate } from "@/lib/history/periods";
@@ -25,13 +41,33 @@ const CnhBadge = ({ driver }: { driver: FleetDriver }) => {
   const days = cnhDaysLeft(driver.cnhExpiresAt);
   if (days === null) return null;
   if (days < 0) return <Badge variant="destructive">CNH vencida</Badge>;
-  if (days <= 30) return <Badge variant="secondary">CNH vence em {days} dia{days === 1 ? "" : "s"}</Badge>;
+  if (days <= 30)
+    return (
+      <Badge variant="secondary">
+        CNH vence em {days} dia{days === 1 ? "" : "s"}
+      </Badge>
+    );
   return null;
 };
 
 export const DriversView = ({ fleet }: { fleet: FleetDrivers }) => {
   const [editing, setEditing] = useState<FleetDriver | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const [accessFor, setAccessFor] = useState<FleetDriver | null>(null);
+  const [subusers, setSubusers] = useState<Subuser[]>([]);
+  const { profile } = useAuth();
+  const masterId = profile?.userId ?? null;
+
+  const loadSubusers = useCallback(() => {
+    if (!masterId) return;
+    listSubusers(masterId)
+      .then(setSubusers)
+      .catch((error: unknown) => console.error(error));
+  }, [masterId]);
+
+  useEffect(loadSubusers, [loadSubusers]);
+
+  const subuserOf = (driverId: string) => subusers.find((item) => item.fleetDriverId === driverId) ?? null;
 
   const openForm = (driver: FleetDriver | null) => {
     setEditing(driver);
@@ -45,9 +81,14 @@ export const DriversView = ({ fleet }: { fleet: FleetDrivers }) => {
   };
 
   const handleDelete = (driver: FleetDriver) => {
-    fleet
-      .remove(driver)
-      .then(() => toast.success("Motorista removido"))
+    // Sem o motorista, o acesso dele ficaria sem viagens e sem como ser gerenciado: exclui junto.
+    const access = subuserOf(driver.id);
+    (access ? deleteSubuser(access.userId) : Promise.resolve())
+      .then(() => fleet.remove(driver))
+      .then(() => {
+        if (access) loadSubusers();
+        toast.success(access ? "Motorista e acesso removidos" : "Motorista removido");
+      })
       .catch((error: unknown) => {
         console.error(error);
         toast.error("Não foi possível remover o motorista");
@@ -91,14 +132,15 @@ export const DriversView = ({ fleet }: { fleet: FleetDrivers }) => {
         ) : fleet.drivers.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border-strong px-4 py-8 text-center">
             <p className="text-[13px] leading-relaxed text-muted-foreground">
-              Nenhum motorista cadastrado. Use <span className="font-semibold text-foreground">Cadastrar motorista</span>{" "}
-              para começar.
+              Nenhum motorista cadastrado. Use{" "}
+              <span className="font-semibold text-foreground">Cadastrar motorista</span> para começar.
             </p>
           </div>
         ) : (
           <ul className="grid gap-2 sm:grid-cols-2">
             {fleet.drivers.map((driver) => {
               const photo = fleet.photoUrls[driver.id];
+              const access = subuserOf(driver.id);
               return (
                 <li key={driver.id} className="flex gap-3 rounded-lg border border-border bg-card p-3">
                   <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted">
@@ -113,6 +155,11 @@ export const DriversView = ({ fleet }: { fleet: FleetDrivers }) => {
                       <p className="truncate text-[13.5px] font-semibold text-foreground">{driver.fullName}</p>
                       {!driver.active ? <Badge variant="secondary">Inativo</Badge> : null}
                       <CnhBadge driver={driver} />
+                      {access ? (
+                        <Badge variant={isActive(access.permissions) ? "money" : "secondary"}>
+                          {isActive(access.permissions) ? `Acesso: ${access.login}` : "Acesso bloqueado"}
+                        </Badge>
+                      ) : null}
                     </div>
                     {driver.cpf || driver.cnhNumber ? (
                       <p className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
@@ -148,6 +195,20 @@ export const DriversView = ({ fleet }: { fleet: FleetDrivers }) => {
                       type="button"
                       variant="ghost"
                       size="icon"
+                      aria-label={`Acesso de ${driver.fullName}`}
+                      title={access ? "Permissões do acesso" : "Convidar para acessar"}
+                      className="h-8 w-8 text-muted-foreground"
+                      onClick={() => {
+                        loadSubusers();
+                        setAccessFor(driver);
+                      }}
+                    >
+                      <KeyRound />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
                       aria-label={`Editar ${driver.fullName}`}
                       className="h-8 w-8 text-muted-foreground"
                       onClick={() => openForm(driver)}
@@ -170,7 +231,8 @@ export const DriversView = ({ fleet }: { fleet: FleetDrivers }) => {
                         <AlertDialogHeader>
                           <AlertDialogTitle>Remover {driver.fullName}?</AlertDialogTitle>
                           <AlertDialogDescription>
-                            O cadastro e a foto serão apagados. As viagens dele continuam no controle, sem motorista.
+                            O cadastro e a foto serão apagados{access ? `, e o acesso ${access.login} também` : ""}. As
+                            viagens dele continuam no controle, sem motorista.
                             Para só tirar da lista de escolha, edite e desmarque "Motorista ativo".
                           </AlertDialogDescription>
                         </AlertDialogHeader>
@@ -192,6 +254,15 @@ export const DriversView = ({ fleet }: { fleet: FleetDrivers }) => {
           </ul>
         )}
       </CardContent>
+
+      <DriverAccessDialog
+        driver={accessFor}
+        subuser={accessFor ? subuserOf(accessFor.id) : null}
+        onOpenChange={(open) => {
+          if (!open) setAccessFor(null);
+        }}
+        onChanged={loadSubusers}
+      />
 
       <DriverFormDialog
         open={formOpen}

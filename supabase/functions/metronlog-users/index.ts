@@ -118,6 +118,143 @@ const handleRelay = async (
   return json(400, { ok: false, error: "Ação inválida." });
 };
 
+const sha256Hex = async (value: string): Promise<string> => {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+};
+
+/** Permissões iniciais do motorista convidado; o master muda depois. */
+const DEFAULT_SUBUSER_PERMISSIONS = {
+  ativo: true,
+  cotacao: false,
+  vale_a_pena: true,
+  frota_ver: true,
+  frota_incluir: true,
+  comprovantes: true,
+  pdf: false,
+  whatsapp: false,
+  assistente: true,
+};
+
+type Admin = ReturnType<typeof createClient>;
+
+/** Convite válido (não usado, no prazo) com o motorista e o master, ou null. */
+const findInvite = async (admin: Admin, token: string) => {
+  if (!/^[0-9a-f]{48}$/.test(token)) return null;
+  const { data: invite, error } = await admin
+    .from("metronlog_driver_invites")
+    .select("id, master_id, driver_id, expires_at, used_at")
+    .eq("token_hash", await sha256Hex(token))
+    .maybeSingle();
+  if (error) {
+    console.error("users: invite lookup failed", error);
+    throw new Error("invite lookup");
+  }
+  if (!invite || invite.used_at || new Date(invite.expires_at).getTime() < Date.now()) return null;
+
+  const [{ data: driver }, { data: master }] = await Promise.all([
+    admin.from("metronlog_fleet_drivers").select("id, full_name, phone, email").eq("id", invite.driver_id).maybeSingle(),
+    admin.from("metronlog_profiles").select("full_name, master_id").eq("user_id", invite.master_id).maybeSingle(),
+  ]);
+  if (!driver || !master || master.master_id) return null;
+  return { invite, driver, master };
+};
+
+/**
+ * Convite de motorista, sem ninguém logado: "invite-preview" mostra de quem é o convite;
+ * "invite-accept" cria a conta do subusuário com o login e a senha que ele escolheu.
+ */
+const handleInvite = async (admin: Admin, body: Record<string, unknown>): Promise<Response> => {
+  const action = String(body?.action ?? "");
+  const token = String(body?.token ?? "").trim().toLowerCase();
+  const found = await findInvite(admin, token);
+  if (!found) {
+    return json(200, { ok: false, error: "Convite inválido, expirado ou já usado. Peça um novo link." });
+  }
+
+  if (action === "invite-preview") {
+    return json(200, { ok: true, invite: { masterName: found.master.full_name, driverName: found.driver.full_name } });
+  }
+
+  if (action !== "invite-accept") return json(400, { ok: false, error: "Ação inválida." });
+
+  const login = String(body?.login ?? "").trim().toLowerCase();
+  const password = String(body?.password ?? "");
+  if (!LOGIN_PATTERN.test(login)) {
+    return json(200, {
+      ok: false,
+      error: "O login deve ter de 5 a 9 caracteres, começar com letra e usar apenas letras e números.",
+    });
+  }
+  if (password.length < 6 || password.length > 10) {
+    return json(200, { ok: false, error: "A senha deve ter de 6 a 10 caracteres." });
+  }
+
+  const { data: taken } = await admin
+    .from("metronlog_profiles")
+    .select("user_id, login, fleet_driver_id")
+    .or(`login.eq.${login},fleet_driver_id.eq.${found.driver.id}`);
+  if ((taken ?? []).some((row) => row.fleet_driver_id === found.driver.id)) {
+    return json(200, { ok: false, error: "Este motorista já tem acesso. Peça um novo link ao responsável." });
+  }
+  if ((taken ?? []).some((row) => row.login === login)) {
+    return json(200, { ok: false, error: "Esse login já está em uso. Escolha outro." });
+  }
+
+  // Reserva o convite antes de criar a conta: dois envios ao mesmo tempo não criam duas contas.
+  const { data: claimed } = await admin
+    .from("metronlog_driver_invites")
+    .update({ used_at: new Date().toISOString() })
+    .eq("id", found.invite.id)
+    .is("used_at", null)
+    .select("id");
+  if (!claimed || claimed.length === 0) {
+    return json(200, { ok: false, error: "Convite inválido, expirado ou já usado. Peça um novo link." });
+  }
+  const releaseInvite = () =>
+    admin.from("metronlog_driver_invites").update({ used_at: null }).eq("id", found.invite.id);
+
+  const created = await admin.auth.admin.createUser({
+    email: `${login}@${AUTH_EMAIL_DOMAIN}`,
+    password,
+    email_confirm: true,
+    user_metadata: { login, full_name: found.driver.full_name },
+  });
+  if (created.error || !created.data.user) {
+    console.error("users: invite createUser failed", created.error);
+    await releaseInvite();
+    return json(200, { ok: false, error: "Não foi possível criar o acesso. Tente outro login." });
+  }
+
+  const userId = created.data.user.id;
+  const { error: profileError } = await admin.from("metronlog_profiles").insert({
+    user_id: userId,
+    login,
+    full_name: found.driver.full_name,
+    role: "user",
+    must_change_password: false,
+    phone: found.driver.phone,
+    email: found.driver.email,
+    master_id: found.invite.master_id,
+    fleet_driver_id: found.driver.id,
+    permissions: DEFAULT_SUBUSER_PERMISSIONS,
+  });
+  if (profileError) {
+    console.error("users: invite profile insert failed", profileError);
+    await admin.auth.admin.deleteUser(userId);
+    await releaseInvite();
+    return json(200, { ok: false, error: "Não foi possível salvar o acesso." });
+  }
+
+  const { error: usedError } = await admin
+    .from("metronlog_driver_invites")
+    .update({ used_by: userId })
+    .eq("id", found.invite.id);
+  if (usedError) console.error("users: invite mark used failed", usedError);
+
+  return json(200, { ok: true, account: { login } });
+};
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -137,6 +274,17 @@ Deno.serve(async (req) => {
       return await handleRelay(req, relayHeader, url, serviceKey);
     }
 
+    const body = await req.json().catch(() => ({}));
+    const action = String(body?.action ?? "");
+
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    if (action === "invite-preview" || action === "invite-accept") {
+      return await handleInvite(admin, body);
+    }
+
     const authHeader = req.headers.get("Authorization") ?? "";
     if (!authHeader.startsWith("Bearer ")) {
       return json(401, { ok: false, error: "Sessão não informada." });
@@ -153,13 +301,9 @@ Deno.serve(async (req) => {
       return json(401, { ok: false, error: "Sessão inválida. Entre novamente." });
     }
 
-    const admin = createClient(url, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-
     const { data: caller, error: callerError } = await admin
       .from("metronlog_profiles")
-      .select("role")
+      .select("role, master_id")
       .eq("user_id", userData.user.id)
       .maybeSingle();
 
@@ -168,12 +312,31 @@ Deno.serve(async (req) => {
       return json(500, { ok: false, error: "Falha ao validar permissões." });
     }
 
+    // O master exclui o acesso de um subusuário dele (qualquer conta que não seja subusuário).
+    if (action === "delete-subuser") {
+      const userId = String(body?.userId ?? "");
+      if (!caller || caller.master_id) {
+        return json(403, { ok: false, error: "Sem permissão." });
+      }
+      const { data: target } = await admin
+        .from("metronlog_profiles")
+        .select("user_id, master_id")
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (!target || target.master_id !== userData.user.id) {
+        return json(200, { ok: false, error: "Subusuário não encontrado." });
+      }
+      const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
+      if (deleteError) {
+        console.error("users: delete subuser failed", deleteError);
+        return json(200, { ok: false, error: "Não foi possível excluir o acesso." });
+      }
+      return json(200, { ok: true, userId });
+    }
+
     if (!caller || caller.role !== "admin") {
       return json(403, { ok: false, error: "Apenas o administrador pode gerenciar contas." });
     }
-
-    const body = await req.json().catch(() => ({}));
-    const action = String(body?.action ?? "");
 
     if (action === "create") {
       const fullName = String(body?.fullName ?? "").trim();

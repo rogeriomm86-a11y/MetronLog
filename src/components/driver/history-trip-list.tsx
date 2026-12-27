@@ -32,6 +32,8 @@ type HistoryTripListProps = {
   onUpdate: (id: string, trip: TripInput) => Promise<void>;
   onDuplicate: (id: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+  /** Sem editar, duplicar ou remover (motorista vendo viagens já aprovadas). */
+  readOnly?: boolean;
 };
 
 export const HistoryTripList = ({
@@ -42,6 +44,7 @@ export const HistoryTripList = ({
   onUpdate,
   onDuplicate,
   onDelete,
+  readOnly = false,
 }: HistoryTripListProps) => {
   const [editing, setEditing] = useState<TripRecord | null>(null);
   const totalProfit = trips.reduce((total, trip) => total + trip.netProfit, 0);
@@ -80,9 +83,7 @@ export const HistoryTripList = ({
           </div>
           <div className="flex items-center gap-1.5">
             <Badge variant="secondary">{tripCountLabel(trips.length)}</Badge>
-            <Badge variant={totalProfit < 0 ? "destructive" : "money"}>
-              {formatBRL(totalProfit)}
-            </Badge>
+            <Badge variant={totalProfit < 0 ? "destructive" : "money"}>{formatBRL(totalProfit)}</Badge>
           </div>
         </div>
       </CardHeader>
@@ -96,10 +97,7 @@ export const HistoryTripList = ({
         ) : (
           <ul className="space-y-2">
             {trips.map((trip) => (
-              <li
-                key={trip.id}
-                className="rounded-lg border border-border bg-card px-3 py-2.5"
-              >
+              <li key={trip.id} className="rounded-lg border border-border bg-card px-3 py-2.5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="flex items-center gap-1.5">
@@ -132,62 +130,64 @@ export const HistoryTripList = ({
                     >
                       {formatBRL(trip.netProfit)}
                     </span>
-                    <div className="flex items-center gap-0.5">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Duplicar viagem ${trip.origin} - ${trip.destination}`}
-                        title="Duplicar viagem com a data de hoje"
-                        className="h-8 w-8 text-muted-foreground hover:bg-primary-soft hover:text-primary-soft-foreground"
-                        onClick={() => handleDuplicate(trip.id)}
-                      >
-                        <CopyPlus />
-                      </Button>
+                    {readOnly ? null : (
+                      <div className="flex items-center gap-0.5">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Duplicar viagem ${trip.origin} - ${trip.destination}`}
+                          title="Duplicar viagem com a data de hoje"
+                          className="h-8 w-8 text-muted-foreground hover:bg-primary-soft hover:text-primary-soft-foreground"
+                          onClick={() => handleDuplicate(trip.id)}
+                        >
+                          <CopyPlus />
+                        </Button>
 
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Editar viagem ${trip.origin} - ${trip.destination}`}
-                        className="h-8 w-8 text-muted-foreground hover:bg-primary-soft hover:text-primary-soft-foreground"
-                        onClick={() => setEditing(trip)}
-                      >
-                        <Pencil />
-                      </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Editar viagem ${trip.origin} - ${trip.destination}`}
+                          className="h-8 w-8 text-muted-foreground hover:bg-primary-soft hover:text-primary-soft-foreground"
+                          onClick={() => setEditing(trip)}
+                        >
+                          <Pencil />
+                        </Button>
 
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Remover viagem ${trip.origin} - ${trip.destination}`}
-                            className="h-8 w-8 text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
-                          >
-                            <Trash2 />
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>Remover esta viagem?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                              {trip.origin} → {trip.destination}, com carregamento em{" "}
-                              {formatTripDate(trip.loadDate)}. Essa ação não pode ser desfeita.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                            <AlertDialogAction
-                              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                              onClick={() => handleDelete(trip.id)}
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Remover viagem ${trip.origin} - ${trip.destination}`}
+                              className="h-8 w-8 text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
                             >
-                              Remover
-                            </AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                    </div>
+                              <Trash2 />
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Remover esta viagem?</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                {trip.origin} → {trip.destination}, com carregamento em {formatTripDate(trip.loadDate)}.
+                                Essa ação não pode ser desfeita.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                              <AlertDialogAction
+                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                onClick={() => handleDelete(trip.id)}
+                              >
+                                Remover
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
+                    )}
                   </div>
                 </div>
               </li>

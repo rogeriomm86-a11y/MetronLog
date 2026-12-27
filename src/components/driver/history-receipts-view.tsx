@@ -16,6 +16,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useAuth } from "@/components/auth/auth-provider";
 import { useTripReceipts } from "@/hooks/use-trip-receipts";
 import { formatBRL } from "@/lib/freight/format";
 import { formatTripDate } from "@/lib/history/periods";
@@ -33,35 +34,47 @@ import type { TripRecord } from "@/lib/history/trips";
 
 type Target = { trip: TripRecord; cost: TripCost };
 
+/** Abre o arquivo num link temporário. A aba abre antes do await para não virar pop-up bloqueado. */
+export const openReceipt = async (receipt: ReceiptRecord) => {
+  const tab = window.open("", "_blank");
+  try {
+    const url = await receiptUrl(receipt);
+    if (tab) {
+      tab.opener = null;
+      tab.location.href = url;
+    } else {
+      window.location.assign(url);
+    }
+  } catch (error) {
+    tab?.close();
+    console.error(error);
+    toast.error("Não foi possível abrir o comprovante");
+  }
+};
+
+export const ReceiptStatusChip = ({ receipt }: { receipt: ReceiptRecord }) =>
+  receipt.status === "aprovado" ? null : (
+    <span
+      className={receipt.status === "pendente" ? "chip chip-muted shrink-0" : "chip shrink-0 text-destructive"}
+      title={receipt.reviewNote ?? undefined}
+    >
+      {receipt.status === "pendente" ? "Aguardando aprovação" : "Recusado"}
+    </span>
+  );
+
 const ReceiptItem = ({
   receipt,
   onRemove,
 }: {
   receipt: ReceiptRecord;
-  onRemove: (receipt: ReceiptRecord) => void;
+  /** Sem onRemove, o comprovante não pode ser apagado por quem está vendo. */
+  onRemove?: (receipt: ReceiptRecord) => void;
 }) => {
   const Icon = receipt.mimeType === "application/pdf" ? FileText : Image;
-
-  const open = async () => {
-    // Abre a aba antes do await para o navegador não bloquear como pop-up.
-    const tab = window.open("", "_blank");
-    try {
-      const url = await receiptUrl(receipt);
-      if (tab) {
-        tab.opener = null;
-        tab.location.href = url;
-      } else {
-        window.location.assign(url);
-      }
-    } catch (error) {
-      tab?.close();
-      console.error(error);
-      toast.error("Não foi possível abrir o comprovante");
-    }
-  };
+  const open = () => openReceipt(receipt);
 
   return (
-    <li className="flex items-center gap-2 rounded-md bg-secondary/60 px-2 py-1.5">
+    <li className="flex flex-wrap items-center gap-2 rounded-md bg-secondary/60 px-2 py-1.5">
       <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
       <button
         type="button"
@@ -71,9 +84,8 @@ const ReceiptItem = ({
       >
         {receipt.fileName}
       </button>
-      <span className="shrink-0 text-[11px] text-muted-foreground">
-        {formatFileSize(receipt.sizeBytes)}
-      </span>
+      <ReceiptStatusChip receipt={receipt} />
+      <span className="shrink-0 text-[11px] text-muted-foreground">{formatFileSize(receipt.sizeBytes)}</span>
       <Button
         type="button"
         variant="ghost"
@@ -84,48 +96,52 @@ const ReceiptItem = ({
       >
         <ExternalLink />
       </Button>
-      <AlertDialog>
-        <AlertDialogTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={`Remover ${receipt.fileName}`}
-            className="h-7 w-7 text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
-          >
-            <Trash2 />
-          </Button>
-        </AlertDialogTrigger>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remover este comprovante?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {receipt.fileName} ({receipt.costLabel}). O arquivo será apagado e não pode ser recuperado.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => onRemove(receipt)}
+      {onRemove ? (
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={`Remover ${receipt.fileName}`}
+              className="h-7 w-7 text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
             >
-              Remover
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+              <Trash2 />
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Remover este comprovante?</AlertDialogTitle>
+              <AlertDialogDescription>
+                {receipt.fileName} ({receipt.costLabel}). O arquivo será apagado e não pode ser recuperado.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={() => onRemove(receipt)}
+              >
+                Remover
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
+      {receipt.status === "recusado" && receipt.reviewNote ? (
+        <p className="w-full text-[11.5px] text-destructive">Motivo: {receipt.reviewNote}</p>
+      ) : null}
     </li>
   );
 };
 
-export const HistoryReceiptsView = ({
-  trips,
-  periodLabel,
-}: {
-  trips: TripRecord[];
-  periodLabel: string;
-}) => {
+export const HistoryReceiptsView = ({ trips, periodLabel }: { trips: TripRecord[]; periodLabel: string }) => {
   const { receipts, loading, error, uploadingKey, refresh, upload, remove } = useTripReceipts();
+  const { isSubuser, can, profile } = useAuth();
+  const canUpload = can("comprovantes");
+  // Motorista só apaga o que ele mesmo enviou e ainda não foi aprovado.
+  const removable = (receipt: ReceiptRecord) =>
+    !isSubuser || (receipt.createdBy === profile?.userId && receipt.status !== "aprovado");
   const inputRef = useRef<HTMLInputElement>(null);
   const [target, setTarget] = useState<Target | null>(null);
 
@@ -143,7 +159,13 @@ export const HistoryReceiptsView = ({
       return;
     }
     upload(target.trip, target.cost, file)
-      .then(() => toast.success(`Comprovante anexado em ${target.cost.label}`))
+      .then(() =>
+        toast.success(
+          isSubuser
+            ? `Comprovante de ${target.cost.label} enviado para aprovação`
+            : `Comprovante anexado em ${target.cost.label}`,
+        ),
+      )
       .catch((uploadError: unknown) => {
         console.error(uploadError);
         toast.error("Não foi possível anexar o comprovante");
@@ -160,7 +182,11 @@ export const HistoryReceiptsView = ({
   };
 
   const periodCosts = trips.flatMap((trip) => tripCosts(trip).map((cost) => `${trip.id}:${cost.key}`));
-  const covered = new Set(receipts.map((receipt) => `${receipt.tripId}:${receipt.costKey}`));
+  const covered = new Set(
+    receipts
+      .filter((receipt) => receipt.status === "aprovado")
+      .map((receipt) => `${receipt.tripId}:${receipt.costKey}`),
+  );
   const coveredCount = periodCosts.filter((key) => covered.has(key)).length;
 
   return (
@@ -169,9 +195,7 @@ export const HistoryReceiptsView = ({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="space-y-1">
             <CardTitle>Comprovantes dos custos</CardTitle>
-            <CardDescription>
-              {periodLabel || "Selecione um período"} · PDF, PNG ou JPG de até 10 MB
-            </CardDescription>
+            <CardDescription>{periodLabel || "Selecione um período"} · PDF, PNG ou JPG de até 10 MB</CardDescription>
           </div>
           {periodCosts.length > 0 ? (
             <Badge variant={coveredCount === periodCosts.length ? "money" : "secondary"}>
@@ -236,9 +260,7 @@ export const HistoryReceiptsView = ({
                   </p>
 
                   {costs.length === 0 ? (
-                    <p className="mt-2 text-[12px] text-muted-foreground">
-                      Esta viagem não tem custos lançados.
-                    </p>
+                    <p className="mt-2 text-[12px] text-muted-foreground">Esta viagem não tem custos lançados.</p>
                   ) : (
                     <ul className="mt-2 divide-y divide-border">
                       {costs.map((cost) => {
@@ -248,30 +270,34 @@ export const HistoryReceiptsView = ({
                           <li key={cost.key} className="space-y-1.5 py-2">
                             <div className="flex items-center justify-between gap-2">
                               <div className="min-w-0">
-                                <p className="truncate text-[12.5px] font-medium text-foreground">
-                                  {cost.label}
-                                </p>
+                                <p className="truncate text-[12.5px] font-medium text-foreground">{cost.label}</p>
                                 <p className="num text-[11.5px] text-muted-foreground">
                                   {formatBRL(cost.value)}
                                   {items.length === 0 ? " · sem comprovante" : ""}
                                 </p>
                               </div>
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                disabled={uploadingKey !== null}
-                                aria-label={`Anexar comprovante de ${cost.label} da viagem ${trip.origin} - ${trip.destination}`}
-                                onClick={() => pickFile(trip, cost)}
-                              >
-                                {busy ? <Loader2 className="animate-spin" /> : <Paperclip />}
-                                {busy ? "Enviando" : "Anexar"}
-                              </Button>
+                              {canUpload ? (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={uploadingKey !== null}
+                                  aria-label={`Anexar comprovante de ${cost.label} da viagem ${trip.origin} - ${trip.destination}`}
+                                  onClick={() => pickFile(trip, cost)}
+                                >
+                                  {busy ? <Loader2 className="animate-spin" /> : <Paperclip />}
+                                  {busy ? "Enviando" : "Anexar"}
+                                </Button>
+                              ) : null}
                             </div>
                             {items.length > 0 ? (
                               <ul className="space-y-1">
                                 {items.map((receipt) => (
-                                  <ReceiptItem key={receipt.id} receipt={receipt} onRemove={handleRemove} />
+                                  <ReceiptItem
+                                    key={receipt.id}
+                                    receipt={receipt}
+                                    onRemove={removable(receipt) ? handleRemove : undefined}
+                                  />
                                 ))}
                               </ul>
                             ) : null}
@@ -286,7 +312,11 @@ export const HistoryReceiptsView = ({
                       <p className="label-caps">Custos alterados depois do envio</p>
                       <ul className="space-y-1">
                         {orphans.map((receipt) => (
-                          <ReceiptItem key={receipt.id} receipt={receipt} onRemove={handleRemove} />
+                          <ReceiptItem
+                            key={receipt.id}
+                            receipt={receipt}
+                            onRemove={removable(receipt) ? handleRemove : undefined}
+                          />
                         ))}
                       </ul>
                     </div>

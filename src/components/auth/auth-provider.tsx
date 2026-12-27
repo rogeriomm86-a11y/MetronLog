@@ -1,12 +1,4 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 
@@ -14,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toAuthEmail } from "@/lib/auth/credentials";
 import { getDeviceId } from "@/lib/auth/device";
 import { heartbeatDevice, registerDevice, unregisterDevice } from "@/lib/auth/devices-api";
+import { isActive, toPermissions, type PermissionKey, type SubuserPermissions } from "@/lib/auth/permissions";
 
 const DEVICE_CHECK_INTERVAL = 60_000;
 
@@ -23,6 +16,11 @@ export type AuthProfile = {
   fullName: string;
   role: "admin" | "user";
   mustChangePassword: boolean;
+  /** Conta master; preenchido só para subusuários (motoristas convidados). */
+  masterId: string | null;
+  /** Motorista do cadastro do master que este subusuário é. */
+  fleetDriverId: string | null;
+  permissions: SubuserPermissions;
 };
 
 type AuthContextValue = {
@@ -30,6 +28,10 @@ type AuthContextValue = {
   profile: AuthProfile | null;
   ready: boolean;
   isAdmin: boolean;
+  /** Subusuário de uma conta master. */
+  isSubuser: boolean;
+  /** Pode usar a função? Contas normais podem tudo; subusuários, o que o master liberou. */
+  can: (permission: PermissionKey) => boolean;
   deviceNotice: string | null;
   signIn: (login: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -67,7 +69,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const loadProfile = useCallback(async (targetUserId: string) => {
     const { data, error } = await supabase
       .from("metronlog_profiles")
-      .select("user_id, login, full_name, role, must_change_password")
+      .select("user_id, login, full_name, role, must_change_password, master_id, fleet_driver_id, permissions")
       .eq("user_id", targetUserId)
       .maybeSingle();
 
@@ -85,6 +87,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             fullName: data.full_name,
             role: data.role === "admin" ? "admin" : "user",
             mustChangePassword: data.must_change_password,
+            masterId: data.master_id ?? null,
+            fleetDriverId: data.fleet_driver_id ?? null,
+            permissions: toPermissions(data.permissions),
           }
         : null,
     );
@@ -231,12 +236,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     if (session?.user) await loadProfile(session.user.id);
   }, [session, loadProfile]);
 
+  const can = useCallback(
+    (permission: PermissionKey) =>
+      !profile?.masterId || (isActive(profile.permissions) && profile.permissions[permission] === true),
+    [profile],
+  );
+
   const value = useMemo<AuthContextValue>(
     () => ({
       session,
       profile,
       ready,
-      isAdmin: profile?.role === "admin",
+      isAdmin: profile?.role === "admin" && !profile.masterId,
+      isSubuser: Boolean(profile?.masterId),
+      can,
       deviceNotice,
       signIn,
       signOut,
@@ -244,17 +257,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       finishOnboarding,
       refreshProfile,
     }),
-    [
-      session,
-      profile,
-      ready,
-      deviceNotice,
-      signIn,
-      signOut,
-      changePassword,
-      finishOnboarding,
-      refreshProfile,
-    ],
+    [session, profile, ready, can, deviceNotice, signIn, signOut, changePassword, finishOnboarding, refreshProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

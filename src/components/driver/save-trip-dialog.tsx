@@ -16,13 +16,7 @@ import { DriverSelect } from "@/components/fleet/driver-select";
 import type { FleetDriver } from "@/lib/fleet/drivers";
 import { cn } from "@/lib/utils";
 import { formatBRL, formatKm } from "@/lib/freight/format";
-import {
-  isValidPlate,
-  normalizePlate,
-  plateHint,
-  readLastPlate,
-  rememberPlate,
-} from "@/lib/history/plate";
+import { isValidPlate, normalizePlate, plateHint, readLastPlate, rememberPlate } from "@/lib/history/plate";
 
 export type TripDates = {
   loadDate: string;
@@ -39,6 +33,8 @@ type SaveTripDialogProps = {
   summary: { route: string; km: number; freight: number; profit: number };
   drivers: FleetDriver[];
   onSave: (data: TripDates) => Promise<void>;
+  /** Motorista fixo (subusuário): esconde a escolha do motorista. */
+  hideDriver?: boolean;
 };
 
 export const SaveTripDialog = ({
@@ -49,6 +45,7 @@ export const SaveTripDialog = ({
   summary,
   drivers,
   onSave,
+  hideDriver = false,
 }: SaveTripDialogProps) => {
   const [driverId, setDriverId] = useState<string | null>(null);
   const [loadDate, setLoadDate] = useState(defaultDate);
@@ -81,7 +78,12 @@ export const SaveTripDialog = ({
 
     setError(null);
     try {
-      await onSave({ loadDate, unloadDate: unloadDate || null, plate, driverId });
+      await onSave({
+        loadDate,
+        unloadDate: unloadDate || null,
+        plate,
+        driverId,
+      });
       rememberPlate(plate);
       onOpenChange(false);
     } catch (saveError) {
@@ -96,8 +98,8 @@ export const SaveTripDialog = ({
         <DialogHeader>
           <DialogTitle>Incluir no controle de frota</DialogTitle>
           <DialogDescription>
-            A viagem entra como realizada no Controle de frota. A placa e o motorista servem para
-            filtrar; o período de fechamento segue a data de carregamento.
+            A viagem entra como realizada no Controle de frota. A placa e o motorista servem para filtrar; o período de
+            fechamento segue a data de carregamento.
           </DialogDescription>
         </DialogHeader>
 
@@ -110,15 +112,11 @@ export const SaveTripDialog = ({
             <dl className="mt-2.5 grid grid-cols-3 gap-2">
               <div>
                 <dt className="label-caps text-[10px]">KM</dt>
-                <dd className="num text-[13px] font-semibold text-foreground">
-                  {formatKm(summary.km)}
-                </dd>
+                <dd className="num text-[13px] font-semibold text-foreground">{formatKm(summary.km)}</dd>
               </div>
               <div>
                 <dt className="label-caps text-[10px]">Frete</dt>
-                <dd className="num text-[13px] font-semibold text-foreground">
-                  {formatBRL(summary.freight)}
-                </dd>
+                <dd className="num text-[13px] font-semibold text-foreground">{formatBRL(summary.freight)}</dd>
               </div>
               <div>
                 <dt className="label-caps text-[10px]">Sobra</dt>
@@ -152,7 +150,9 @@ export const SaveTripDialog = ({
             <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">{plateHint}</p>
           </div>
 
-          <DriverSelect id="trip-driver" drivers={drivers} value={driverId} onChange={setDriverId} />
+          {hideDriver ? null : (
+            <DriverSelect id="trip-driver" drivers={drivers} value={driverId} onChange={setDriverId} />
+          )}
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>

@@ -1,0 +1,249 @@
+-- Subusuários (motoristas) de uma conta master, com permissões e aprovação de viagens e comprovantes.
+-- Uma conta vira subusuário quando aceita o convite de um motorista cadastrado pelo master.
+
+-- 1. Perfil do subusuário: quem é o master, qual motorista do cadastro ele é e o que pode fazer.
+alter table public.metronlog_profiles
+  add column if not exists master_id uuid references auth.users (id) on delete cascade,
+  add column if not exists fleet_driver_id uuid references public.metronlog_fleet_drivers (id) on delete set null,
+  add column if not exists permissions jsonb not null default '{}'::jsonb;
+
+create index if not exists metronlog_profiles_master_idx on public.metronlog_profiles (master_id);
+
+-- O master lê os perfis dos próprios subusuários (login, nome, permissões).
+create policy "metronlog_profiles_master_read"
+  on public.metronlog_profiles for select to authenticated
+  using (master_id = auth.uid());
+
+-- Funções de apoio das políticas (security definer: leem o perfil sem depender da RLS dele).
+create or replace function public.metronlog_my_master()
+returns uuid language sql security definer stable set search_path = public as $$
+  select p.master_id from public.metronlog_profiles p where p.user_id = auth.uid();
+$$;
+
+create or replace function public.metronlog_my_driver()
+returns uuid language sql security definer stable set search_path = public as $$
+  select p.fleet_driver_id from public.metronlog_profiles p
+   where p.user_id = auth.uid() and p.master_id is not null;
+$$;
+
+-- Permissão do subusuário logado. "ativo" falso bloqueia tudo.
+create or replace function public.metronlog_sub_can(perm text)
+returns boolean language sql security definer stable set search_path = public as $$
+  select coalesce(
+    (select coalesce((p.permissions ->> 'ativo')::boolean, true)
+            and coalesce((p.permissions ->> perm)::boolean, false)
+       from public.metronlog_profiles p
+      where p.user_id = auth.uid() and p.master_id is not null),
+    false);
+$$;
+
+revoke all on function public.metronlog_my_master() from public;
+revoke all on function public.metronlog_my_driver() from public;
+revoke all on function public.metronlog_sub_can(text) from public;
+grant execute on function public.metronlog_my_master() to authenticated;
+grant execute on function public.metronlog_my_driver() to authenticated;
+grant execute on function public.metronlog_sub_can(text) to authenticated;
+
+-- O master muda as permissões de um subusuário dele (só as chaves conhecidas, só booleanos).
+create or replace function public.metronlog_set_subuser_permissions(p_user uuid, p_permissions jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  keys text[] := array['ativo', 'cotacao', 'vale_a_pena', 'frota_ver', 'frota_incluir',
+                       'comprovantes', 'pdf', 'whatsapp', 'assistente'];
+  clean jsonb := '{}'::jsonb;
+  k text;
+begin
+  foreach k in array keys loop
+    if jsonb_typeof(p_permissions -> k) = 'boolean' then
+      clean := clean || jsonb_build_object(k, p_permissions -> k);
+    end if;
+  end loop;
+  update public.metronlog_profiles
+     set permissions = clean
+   where user_id = p_user and master_id = auth.uid();
+  if not found then
+    raise exception 'Subusuário não encontrado.';
+  end if;
+  return clean;
+end;
+$$;
+
+revoke all on function public.metronlog_set_subuser_permissions(uuid, jsonb) from public;
+grant execute on function public.metronlog_set_subuser_permissions(uuid, jsonb) to authenticated;
+
+-- 2. O subusuário vê o próprio registro no cadastro de motoristas.
+create policy "metronlog_fleet_drivers_select_self"
+  on public.metronlog_fleet_drivers for select to authenticated
+  using (id = public.metronlog_my_driver());
+
+-- 3. Convites: link de uso único, 7 dias, guardado só o hash do token.
+create table if not exists public.metronlog_driver_invites (
+  id uuid primary key default gen_random_uuid(),
+  master_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  driver_id uuid not null references public.metronlog_fleet_drivers (id) on delete cascade,
+  token_hash text not null unique,
+  expires_at timestamptz not null default now() + interval '7 days',
+  used_at timestamptz,
+  used_by uuid references auth.users (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists metronlog_driver_invites_master_idx on public.metronlog_driver_invites (master_id, driver_id);
+
+alter table public.metronlog_driver_invites enable row level security;
+
+create policy "metronlog_driver_invites_select_own"
+  on public.metronlog_driver_invites for select to authenticated
+  using (master_id = auth.uid());
+
+create policy "metronlog_driver_invites_delete_own"
+  on public.metronlog_driver_invites for delete to authenticated
+  using (master_id = auth.uid());
+
+-- Gera o convite e devolve o token (só aqui ele existe em texto). Cancela os anteriores não usados.
+create or replace function public.metronlog_create_driver_invite(p_driver uuid)
+returns text language plpgsql security definer set search_path = public, extensions as $$
+declare
+  token text;
+begin
+  if public.metronlog_my_master() is not null then
+    raise exception 'Subusuário não pode convidar.';
+  end if;
+  if not exists (
+    select 1 from public.metronlog_fleet_drivers d where d.id = p_driver and d.user_id = auth.uid()
+  ) then
+    raise exception 'Motorista não encontrado.';
+  end if;
+  if exists (select 1 from public.metronlog_profiles p where p.fleet_driver_id = p_driver) then
+    raise exception 'Este motorista já tem acesso.';
+  end if;
+  delete from public.metronlog_driver_invites where driver_id = p_driver and used_at is null;
+  token := encode(gen_random_bytes(24), 'hex');
+  insert into public.metronlog_driver_invites (master_id, driver_id, token_hash)
+  values (auth.uid(), p_driver, encode(digest(token, 'sha256'), 'hex'));
+  return token;
+end;
+$$;
+
+revoke all on function public.metronlog_create_driver_invite(uuid) from public;
+grant execute on function public.metronlog_create_driver_invite(uuid) to authenticated;
+
+-- 4. Viagens: quem lançou e a situação. As do master (e as que já existem) nascem aprovadas.
+alter table public.metronlog_driver_trips
+  add column if not exists created_by uuid default auth.uid() references auth.users (id) on delete set null,
+  add column if not exists status text not null default 'aprovada'
+    check (status in ('pendente', 'aprovada', 'recusada')),
+  add column if not exists review_note text check (review_note is null or length(review_note) <= 300),
+  add column if not exists reviewed_at timestamptz;
+
+create index if not exists metronlog_driver_trips_user_status_idx
+  on public.metronlog_driver_trips (user_id, status);
+
+-- O subusuário vê as viagens do master em que ele é o motorista.
+create policy "metronlog_driver_trips_sub_select"
+  on public.metronlog_driver_trips for select to authenticated
+  using (
+    user_id = public.metronlog_my_master()
+    and driver_id = public.metronlog_my_driver()
+    and (public.metronlog_sub_can('frota_ver') or public.metronlog_sub_can('frota_incluir')
+         or public.metronlog_sub_can('comprovantes'))
+  );
+
+-- Lança na frota do master, sempre como pendente e com ele mesmo de motorista.
+create policy "metronlog_driver_trips_sub_insert"
+  on public.metronlog_driver_trips for insert to authenticated
+  with check (
+    user_id = public.metronlog_my_master()
+    and created_by = auth.uid()
+    and status = 'pendente'
+    and driver_id = public.metronlog_my_driver()
+    and public.metronlog_sub_can('frota_incluir')
+  );
+
+-- Corrige e reenvia o que ainda não foi aprovado.
+create policy "metronlog_driver_trips_sub_update"
+  on public.metronlog_driver_trips for update to authenticated
+  using (created_by = auth.uid() and status <> 'aprovada' and user_id = public.metronlog_my_master())
+  with check (
+    created_by = auth.uid()
+    and status = 'pendente'
+    and user_id = public.metronlog_my_master()
+    and driver_id = public.metronlog_my_driver()
+    and public.metronlog_sub_can('frota_incluir')
+  );
+
+create policy "metronlog_driver_trips_sub_delete"
+  on public.metronlog_driver_trips for delete to authenticated
+  using (created_by = auth.uid() and status <> 'aprovada' and user_id = public.metronlog_my_master());
+
+-- 5. Comprovantes: quem enviou e a situação.
+alter table public.metronlog_trip_receipts
+  add column if not exists created_by uuid default auth.uid() references auth.users (id) on delete set null,
+  add column if not exists status text not null default 'aprovado'
+    check (status in ('pendente', 'aprovado', 'recusado')),
+  add column if not exists review_note text check (review_note is null or length(review_note) <= 300),
+  add column if not exists reviewed_at timestamptz;
+
+-- O master aprova ou recusa (antes não havia update nesta tabela).
+create policy "metronlog_trip_receipts_update_own"
+  on public.metronlog_trip_receipts for update to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+create policy "metronlog_trip_receipts_sub_select"
+  on public.metronlog_trip_receipts for select to authenticated
+  using (
+    user_id = public.metronlog_my_master()
+    and exists (
+      select 1 from public.metronlog_driver_trips t
+       where t.id = trip_id and t.user_id = public.metronlog_my_master()
+         and t.driver_id = public.metronlog_my_driver()
+    )
+  );
+
+create policy "metronlog_trip_receipts_sub_insert"
+  on public.metronlog_trip_receipts for insert to authenticated
+  with check (
+    user_id = public.metronlog_my_master()
+    and created_by = auth.uid()
+    and status = 'pendente'
+    and split_part(file_path, '/', 1) = public.metronlog_my_master()::text
+    and public.metronlog_sub_can('comprovantes')
+    and exists (
+      select 1 from public.metronlog_driver_trips t
+       where t.id = trip_id and t.user_id = public.metronlog_my_master()
+         and t.driver_id = public.metronlog_my_driver()
+    )
+  );
+
+create policy "metronlog_trip_receipts_sub_delete"
+  on public.metronlog_trip_receipts for delete to authenticated
+  using (created_by = auth.uid() and status <> 'aprovado');
+
+-- Arquivos do subusuário ficam na pasta do master.
+create policy "metronlog_receipts_objects_sub_insert"
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'metronlog-receipts'
+    and (storage.foldername(name))[1] = public.metronlog_my_master()::text
+    and public.metronlog_sub_can('comprovantes')
+  );
+
+create policy "metronlog_receipts_objects_sub_select"
+  on storage.objects for select to authenticated
+  using (
+    bucket_id = 'metronlog-receipts'
+    and (storage.foldername(name))[1] = public.metronlog_my_master()::text
+    and exists (select 1 from public.metronlog_trip_receipts r where r.file_path = name)
+  );
+
+create policy "metronlog_receipts_objects_sub_delete"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'metronlog-receipts'
+    and (storage.foldername(name))[1] = public.metronlog_my_master()::text
+    and exists (
+      select 1 from public.metronlog_trip_receipts r
+       where r.file_path = name and r.created_by = auth.uid() and r.status <> 'aprovado'
+    )
+  );

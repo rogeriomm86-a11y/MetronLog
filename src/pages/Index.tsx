@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ShieldAlert } from "lucide-react";
 
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { AppHeader } from "@/components/quote/app-header";
@@ -41,15 +42,26 @@ const PAGE_COPY: Record<PageMode, { title: string; description: string }> = {
   },
   config: {
     title: "Configurações",
-    description:
-      "Conecte o número de WhatsApp que envia as mensagens automáticas e acompanhe o status da conexão.",
+    description: "Conecte o número de WhatsApp que envia as mensagens automáticas e acompanhe o status da conexão.",
   },
 };
 
 const Index = () => {
-  const [mode, setMode] = useState<PageMode>("cotacao");
   const quote = useFreightQuote();
-  const { isAdmin } = useAuth();
+  const { isAdmin, isSubuser, can } = useAuth();
+  const allowed: PageMode[] = isSubuser
+    ? [
+        ...(can("cotacao") ? (["cotacao"] as const) : []),
+        ...(can("vale_a_pena") ? (["motorista"] as const) : []),
+        ...(can("frota_ver") || can("frota_incluir") || can("comprovantes") ? (["frota"] as const) : []),
+      ]
+    : ["cotacao", "motorista", "frota"];
+  const [chosenMode, setMode] = useState<PageMode | null>(null);
+  const mode: PageMode =
+    chosenMode && (allowed.includes(chosenMode) || (isAdmin && (chosenMode === "contas" || chosenMode === "config")))
+      ? chosenMode
+      : (allowed[0] ?? "cotacao");
+  const nothingAllowed = allowed.length === 0;
 
   return (
     <div className="min-h-full bg-gradient-page">
@@ -66,33 +78,52 @@ const Index = () => {
                 {PAGE_COPY[mode].description}
               </p>
             </div>
-            <PageModeTabs className="w-full shrink-0 md:w-auto" showAdmin={isAdmin} />
+            {nothingAllowed ? null : (
+              <PageModeTabs
+                className="w-full shrink-0 md:w-auto"
+                showAdmin={isAdmin}
+                allowed={isSubuser ? allowed : undefined}
+              />
+            )}
           </div>
 
-          <TabsContent value="cotacao" className="mt-0">
-            <div className="grid gap-6 lg:grid-cols-12">
-              <div className="space-y-6 lg:col-span-7">
-                <RouteCard quote={quote} />
-                <CargoCard quote={quote} />
-                <ParametersCard quote={quote} />
-              </div>
+          {nothingAllowed ? (
+            <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-6 text-[13.5px] text-muted-foreground">
+              <ShieldAlert className="h-5 w-5 shrink-0" />
+              Nenhuma função foi liberada para o seu acesso ainda. Peça ao responsável pela frota para liberar.
+            </div>
+          ) : null}
 
-              <div className="lg:col-span-5" id="resultado">
-                <div className="lg:sticky lg:top-6">
-                  <ResultsPanel quote={quote} />
+          {allowed.includes("cotacao") ? (
+            <TabsContent value="cotacao" className="mt-0">
+              <div className="grid gap-6 lg:grid-cols-12">
+                <div className="space-y-6 lg:col-span-7">
+                  <RouteCard quote={quote} />
+                  <CargoCard quote={quote} />
+                  <ParametersCard quote={quote} />
+                </div>
+
+                <div className="lg:col-span-5" id="resultado">
+                  <div className="lg:sticky lg:top-6">
+                    <ResultsPanel quote={quote} />
+                  </div>
                 </div>
               </div>
-            </div>
-            <MobileSummaryBar quote={quote} />
-          </TabsContent>
+              <MobileSummaryBar quote={quote} />
+            </TabsContent>
+          ) : null}
 
-          <TabsContent value="motorista" className="mt-0">
-            <DriverPanel />
-          </TabsContent>
+          {allowed.includes("motorista") ? (
+            <TabsContent value="motorista" className="mt-0">
+              <DriverPanel />
+            </TabsContent>
+          ) : null}
 
-          <TabsContent value="frota" className="mt-0">
-            <FleetPanel />
-          </TabsContent>
+          {allowed.includes("frota") ? (
+            <TabsContent value="frota" className="mt-0">
+              <FleetPanel />
+            </TabsContent>
+          ) : null}
 
           {isAdmin ? (
             <TabsContent value="contas" className="mt-0">
@@ -112,7 +143,7 @@ const Index = () => {
         </p>
       </main>
 
-      <AssistantWidget />
+      {can("assistente") ? <AssistantWidget /> : null}
     </div>
   );
 };

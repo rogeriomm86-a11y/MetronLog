@@ -140,12 +140,42 @@ await journey(async ({ page, step, login, log }) => {
       await page.keyboard.press("Escape");
     });
 
-    await step("dialogo-pdf", async () => {
+    // The app writes the report into a hidden iframe and calls print(); read that iframe's HTML.
+    const printReport = async () => {
+      await page.getByRole("dialog").getByRole("button", { name: "Gerar PDF" }).click();
+      let text = "";
+      await expect(async () => {
+        const frame = page.frames().find((item) => item !== page.mainFrame());
+        text = frame ? await frame.locator("body").innerText() : "";
+        expect(text).toContain("Controle de frota");
+      }).toPass({ timeout: 5_000 });
+      return text;
+    };
+    // Header = everything before the first section title; trip rows also show "Motorista: …".
+    const header = (text) => text.split(/resumo do relat/i)[0];
+
+    await step("pdf-motorista", async () => {
       await page.getByRole("button", { name: "Gerar PDF" }).first().click();
       const dialog = page.getByRole("dialog");
       await expect(dialog.getByText("Gerar PDF do controle")).toBeVisible();
       await expect(dialog.getByText(/Salvar como PDF/)).toBeVisible();
-      await page.keyboard.press("Escape");
+      await expect(dialog.getByRole("combobox", { name: "Motorista" })).toContainText(DRIVER);
+      const onlyDriver = await printReport();
+      expect(header(onlyDriver)).toContain(`Motorista: ${DRIVER}`);
+      expect(onlyDriver).toContain(`${ORIGIN} → ${DESTINATION}`);
+      expect(onlyDriver).not.toContain("Paulínia");
+      expect(onlyDriver).toContain("Total geral (todas as viagens): 1 viagem(ns)");
+      await page.waitForTimeout(2_500); // the iframe is removed 2 s after printing
+
+      await page.getByRole("button", { name: "Gerar PDF" }).first().click();
+      await page.getByRole("dialog").getByRole("combobox", { name: "Motorista" }).click();
+      await page.getByRole("option", { name: "Todos os motoristas" }).click();
+      const everyone = await printReport();
+      expect(header(everyone)).not.toContain("Motorista:");
+      expect(everyone).toContain(`Motorista: ${DRIVER}`); // still on the test trip's row
+      expect(everyone).not.toContain("Total geral (todas as viagens): 1 viagem(ns)");
+      log(`pdf: motorista filtrado ok; todos tem ${everyone.includes("Paulínia") ? "as outras viagens" : "só a de teste"}`);
+      await page.waitForTimeout(2_500);
       await page.getByRole("button", { name: "Todos" }).last().click();
     });
 

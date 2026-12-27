@@ -23,22 +23,30 @@ import type { RouteQuery } from "@/lib/history/route-queries";
 import { cn } from "@/lib/utils";
 
 const formatWhen = (iso: string): string =>
-  new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  new Date(iso).toLocaleString("pt-BR", {
+    dateStyle: "short",
+    timeStyle: "short",
+  });
 
 const normalize = (value: string) =>
-  value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
 
 export const RouteQueryHistory = ({
   history,
   onAddToFleet,
 }: {
   history: RouteQueries;
-  onAddToFleet: (query: RouteQuery) => void;
+  onAddToFleet?: (query: RouteQuery) => void;
 }) => {
   const [search, setSearch] = useState("");
   const term = normalize(search.trim());
   const visible = term
-    ? history.queries.filter((query) => normalize(`${query.origin} ${query.destination} ${query.note ?? ""}`).includes(term))
+    ? history.queries.filter((query) =>
+        normalize(`${query.origin} ${query.destination} ${query.note ?? ""}`).includes(term),
+      )
     : history.queries;
 
   const handleDelete = (id: string) => {
@@ -62,7 +70,8 @@ export const RouteQueryHistory = ({
             </CardDescription>
           </div>
           <Badge variant="secondary">
-            {history.queries.length} consulta{history.queries.length === 1 ? "" : "s"}
+            {history.queries.length} consulta
+            {history.queries.length === 1 ? "" : "s"}
           </Badge>
         </div>
       </CardHeader>
@@ -128,22 +137,27 @@ export const RouteQueryHistory = ({
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
                     <span
-                      className={cn("num text-[13px] font-semibold", query.netProfit < 0 ? "text-destructive" : "text-foreground")}
+                      className={cn(
+                        "num text-[13px] font-semibold",
+                        query.netProfit < 0 ? "text-destructive" : "text-foreground",
+                      )}
                     >
                       {formatBRL(query.netProfit)}
                     </span>
                     <div className="flex items-center gap-0.5">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Incluir ${query.origin} - ${query.destination} no controle de frota`}
-                        title="Incluir no controle de frota como viagem realizada"
-                        className="h-8 w-8 text-muted-foreground hover:bg-primary-soft hover:text-primary-soft-foreground"
-                        onClick={() => onAddToFleet(query)}
-                      >
-                        <Truck />
-                      </Button>
+                      {onAddToFleet ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Incluir ${query.origin} - ${query.destination} no controle de frota`}
+                          title="Incluir no controle de frota como viagem realizada"
+                          className="h-8 w-8 text-muted-foreground hover:bg-primary-soft hover:text-primary-soft-foreground"
+                          onClick={() => onAddToFleet(query)}
+                        >
+                          <Truck />
+                        </Button>
+                      ) : null}
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
                           <Button
