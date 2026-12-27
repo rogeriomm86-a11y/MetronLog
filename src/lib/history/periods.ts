@@ -141,3 +141,29 @@ export const todayIsoDate = (): string => {
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
   return local.toISOString().slice(0, 10);
 };
+
+const CUSTOM_PREFIX = "custom:";
+
+export const isCustomPeriod = (period: Period): boolean => period.key.startsWith(CUSTOM_PREFIX);
+
+/**
+ * Período escolhido à mão (datas ISO, inclusivas). Sem data de fim, vai até hoje
+ * e o rótulo diz "hoje", para o resumo acompanhar o dia corrente.
+ */
+export const buildCustomPeriod = (startIso: string, endIso: string | null): Period => {
+  const end = endIso ?? todayIsoDate();
+  const base = buildPeriod(parseTripDate(startIso), parseTripDate(end));
+  return {
+    ...base,
+    key: `${CUSTOM_PREFIX}${startIso}:${endIso ?? "hoje"}`,
+    label: endIso ? base.label : `${format(base.start, "dd/MM/yyyy")} – hoje (${format(base.end, "dd/MM/yyyy")})`,
+    range: endIso ? base.range : `${format(base.start, "dd/MM")} – hoje`,
+  };
+};
+
+export const tripsInRange = (records: TripRecord[], startIso: string, endIso: string | null): TripRecord[] => {
+  const end = endIso ?? todayIsoDate();
+  return records
+    .filter((record) => record.loadDate >= startIso && record.loadDate <= end)
+    .sort((a, b) => b.loadDate.localeCompare(a.loadDate));
+};

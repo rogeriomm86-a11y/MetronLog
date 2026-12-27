@@ -25,3 +25,10 @@ The driver enters a route, the freight being offered and the truck costs, and se
 - The history is per account and comes from Supabase, so its content depends on the test account. Assert structure, not numbers.
 - If saving is ever requested: also prove the trip appears in "Histórico" after a reload, then delete it in the UI and record that.
 - `history-phone` in the WhatsApp dialog sends a real message. Never use a third party's number.
+
+## Custom period (Fechamento e períodos)
+- Chips "Por fechamento" / "Escolher datas". With dates: `#periodo-inicio` (required) and `#periodo-fim` (optional; empty = until today, label "dd/mm/aaaa – hoje (…)").
+- Summary, trip list, Comprovantes tab, print and WhatsApp all follow the chosen range; summary badge "Datas escolhidas". Clicking a period in "Comparar períodos" goes back to "Por fechamento".
+- `verify run periodo-personalizado` (read-only) expects trips on 2026-12-01 and 2026-12-04, as in rogerfrib.
+- Use the "Viagens do período" card badge to count trips: "Total geral" in the summary card counts every trip.
+- The container's Chromium is en-US, so date inputs show mm/dd/yyyy; `fill("yyyy-MM-dd")` works regardless.

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { formatBRL, formatKm, formatPercent } from "@/lib/freight/format";
 import { getCategoryLabel } from "@/lib/driver/categories";
 import type { ExpenseCategoryKey } from "@/lib/driver/categories";
-import { tripCountLabel } from "@/lib/history/periods";
+import { isCustomPeriod, tripCountLabel } from "@/lib/history/periods";
 import type { TripHistory } from "@/hooks/use-trip-history";
 
 const Kpi = ({
@@ -38,6 +38,7 @@ export const HistorySummaryCard = ({ history }: { history: TripHistory }) => {
   if (!summary) return null;
 
   const isCurrent = summary.period.key === history.currentPeriod.key;
+  const isCustom = isCustomPeriod(summary.period);
   const revenue = summary.revenue;
   const costShare = revenue > 0 ? Math.min((summary.cost / revenue) * 100, 100) : 0;
   const profitShare = revenue > 0 ? Math.max((summary.profit / revenue) * 100, 0) : 0;
@@ -64,7 +65,13 @@ export const HistorySummaryCard = ({ history }: { history: TripHistory }) => {
             <CardTitle>Resumo do período</CardTitle>
             <CardDescription>{summary.period.label}</CardDescription>
           </div>
-          {isCurrent ? <Badge variant="money">Período atual</Badge> : <Badge variant="secondary">Fechado</Badge>}
+          {isCustom ? (
+            <Badge variant="secondary">Datas escolhidas</Badge>
+          ) : isCurrent ? (
+            <Badge variant="money">Período atual</Badge>
+          ) : (
+            <Badge variant="secondary">Fechado</Badge>
+          )}
         </div>
       </CardHeader>
       <CardContent className="space-y-4">

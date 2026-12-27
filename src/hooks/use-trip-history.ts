@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
+  buildCustomPeriod,
   groupTripsByPeriod,
+  summarizePeriod,
+  tripsInRange,
   todayIsoDate,
   tripsForPeriod,
   type Period,
@@ -31,6 +34,9 @@ const readClosingDay = (): number => {
   }
 };
 
+/** Período escolhido à mão. end null = até hoje. Datas ISO (yyyy-MM-dd). */
+export type CustomRange = { start: string; end: string | null };
+
 export type HistoryTotals = {
   trips: number;
   km: number;
@@ -56,6 +62,8 @@ export type TripHistory = {
   currentPeriod: Period;
   selectedPeriodKey: string;
   selectPeriod: (key: string) => void;
+  customRange: CustomRange | null;
+  setCustomRange: (range: CustomRange | null) => void;
   selectedPeriod: PeriodSummary | null;
   selectedTrips: TripRecord[];
   /** Todas as viagens do período, sem o filtro de placa (usado na impressão). */
@@ -90,6 +98,7 @@ export const useTripHistory = (): TripHistory => {
   const [closingDay, setClosingDayState] = useState(readClosingDay);
   const [selectedPeriodKey, setSelectedPeriodKey] = useState("");
   const [selectedPlate, setSelectedPlate] = useState<string | null>(null);
+  const [customRange, setCustomRange] = useState<CustomRange | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -212,23 +221,46 @@ export const useTripHistory = (): TripHistory => {
     return periods.find((item) => item.trips > 0)?.period.key ?? currentPeriod.key;
   }, [selectedPeriodKey, periods, currentPeriod.key]);
 
+  const customPeriod = useMemo(
+    () => (customRange ? buildCustomPeriod(customRange.start, customRange.end) : null),
+    [customRange],
+  );
+
   const selectedPeriod = useMemo(
     () =>
-      periods.find((item) => item.period.key === activeKey) ??
+      customPeriod
+        ? summarizePeriod(customPeriod, tripsInRange(visibleTrips, customRange!.start, customRange!.end))
+        : periods.find((item) => item.period.key === activeKey) ??
       periods.find((item) => item.period.key === currentPeriod.key) ??
       null,
-    [periods, activeKey, currentPeriod.key],
+    [customPeriod, customRange, visibleTrips, periods, activeKey, currentPeriod.key],
   );
 
   const selectedTrips = useMemo(
-    () => (selectedPeriod ? tripsForPeriod(visibleTrips, selectedPeriod.period, closingDay) : []),
-    [visibleTrips, selectedPeriod, closingDay],
+    () =>
+      customRange
+        ? tripsInRange(visibleTrips, customRange.start, customRange.end)
+        : selectedPeriod
+          ? tripsForPeriod(visibleTrips, selectedPeriod.period, closingDay)
+          : [],
+    [customRange, visibleTrips, selectedPeriod, closingDay],
   );
 
   const periodTrips = useMemo(
-    () => (selectedPeriod ? tripsForPeriod(trips, selectedPeriod.period, closingDay) : []),
-    [trips, selectedPeriod, closingDay],
+    () =>
+      customRange
+        ? tripsInRange(trips, customRange.start, customRange.end)
+        : selectedPeriod
+          ? tripsForPeriod(trips, selectedPeriod.period, closingDay)
+          : [],
+    [customRange, trips, selectedPeriod, closingDay],
   );
+
+  /* Escolher um período de fechamento (na comparação) sai do período personalizado. */
+  const selectClosingPeriod = useCallback((key: string) => {
+    setCustomRange(null);
+    setSelectedPeriodKey(key);
+  }, []);
 
   const totals = useMemo(() => buildTotals(visibleTrips), [visibleTrips]);
 
@@ -252,7 +284,9 @@ export const useTripHistory = (): TripHistory => {
     periods,
     currentPeriod,
     selectedPeriodKey: selectedPeriod?.period.key ?? activeKey,
-    selectPeriod: setSelectedPeriodKey,
+    selectPeriod: selectClosingPeriod,
+    customRange,
+    setCustomRange,
     selectedPeriod,
     selectedTrips,
     periodTrips,
