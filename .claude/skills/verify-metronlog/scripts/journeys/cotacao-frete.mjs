@@ -21,7 +21,7 @@ await journey(async ({ page, step, login, log }) => {
 
   await step("resultado", async () => {
     const result = page.locator("#resultado");
-    await expect(result.getByText("Frete final ao cliente")).toBeVisible();
+    await expect(result.getByText("Frete final ao cliente").first()).toBeVisible();
     await expect(result.getByText(/Sorriso.*→.*Santos/).first()).toBeVisible();
     await expect(result.getByText("Cliente Verificação").first()).toBeVisible();
     const money = await result.locator("text=/R\\$\\s?[\\d.]+,\\d{2}/").first().innerText();
